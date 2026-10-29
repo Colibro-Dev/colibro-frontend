@@ -1,59 +1,114 @@
-# ColiBroFrontend
+# 📚 ColiBro Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.5.
+Frontend de **ColiBro**, una plataforma web relacionada con el mundo de los libros, actualmente en desarrollo.
 
-## Development server
+Este proyecto está construido con **Angular** y tiene como objetivo desarrollar la interfaz de usuario de la plataforma.
 
-To start a local development server, run:
+## 🚀 Tecnologías
+
+- Angular CLI 22.2.5
+- TypeScript
+- HTML5
+- CSS3
+- Vitest para pruebas unitarias
+
+## 📁 Estructura inicial
+
+```text
+src/
+└── app/
+    ├── core/
+    ├── features/
+    └── shared/
+```
+
+Esta estructura se irá ampliando a medida que avance el desarrollo.
+
+## ⚙️ Requisitos previos
+
+- Node.js compatible con la versión de Angular utilizada.
+- npm.
+
+## 💻 Instalación y ejecución
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/Colibro-Dev/colibro-frontend.git
+```
+
+### 2. Entrar al proyecto
+
+```bash
+cd colibro-frontend
+```
+
+### 3. Instalar dependencias
+
+```bash
+npm install
+```
+
+### 4. Iniciar el servidor de desarrollo
 
 ```bash
 ng serve
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Abre [http://localhost:4200/](http://localhost:4200/) en tu navegador.
 
-## Code scaffolding
+La aplicación se recargará automáticamente cuando modifiques los archivos.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## 🧪 Pruebas
 
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Para ejecutar las pruebas unitarias:
 
 ```bash
 ng test
 ```
 
-## Running end-to-end tests
+El proyecto utiliza Vitest como herramienta de pruebas unitarias.
 
-For end-to-end (e2e) testing, run:
+## 🏗️ Construcción
+
+Para compilar el proyecto:
 
 ```bash
-ng e2e
+ng build
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Los archivos generados se almacenan en el directorio `dist/`.
 
-## Additional Resources
+## 🧰 Generación de componentes
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Para crear un componente:
+
+```bash
+ng generate component component-name
+```
+
+Para consultar los esquemas disponibles:
+
+```bash
+ng generate --help
+```
+
+## 📌 Estado del proyecto
+
+Proyecto en etapa inicial de desarrollo.
+
+Las funcionalidades, la arquitectura y la documentación se actualizarán conforme avance ColiBro.
+
+## 📖 Recursos
+
+- [Documentación de Angular](https://angular.dev/)
+- [Angular CLI](https://angular.dev/tools/cli)
+- [Vitest](https://vitest.dev/)
+
+## 📦 Repositorio
+
+[ColiBro Frontend - GitHub](https://github.com/Colibro-Dev/colibro-frontend)
+
+---
+
+**ColiBro** · Proyecto en desarrollo.
