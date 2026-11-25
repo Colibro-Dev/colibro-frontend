@@ -1,0 +1,117 @@
+<section class="usuarios-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">COMUNIDAD Y LECTORES</span>
+      <h1>Usuarios</h1>
+      <p class="subtitle">Registra nuevos usuarios y consulta el directorio de lectores registrados.</p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarUsuarios()">Actualizar</button>
+      <button type="button" class="btn-primary" (click)="abrirFormulario()">+ Nuevo usuario</button>
+    </div>
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  @if (mostrarFormulario()) {
+    <article class="form-card">
+      <h2>Registrar usuario</h2>
+
+      <form [formGroup]="form" (ngSubmit)="registrarUsuario()" class="form-grid">
+        <div class="field">
+          <label for="nombre">Nombre completo *</label>
+          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej. Valentina Ramírez" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <span class="field-error">Ingresa el nombre del usuario.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="correo">Correo electrónico *</label>
+          <input id="correo" type="email" formControlName="correo" placeholder="usuario@correo.com" />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <span class="field-error">Ingresa un correo electrónico válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="telefono">Teléfono</label>
+          <input id="telefono" type="text" formControlName="telefono" placeholder="Ej. 3100000000" />
+        </div>
+
+        <div class="field">
+          <label for="rol">Rol</label>
+          <select id="rol" formControlName="rol">
+            <option value="LECTOR">LECTOR</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+
+        <div class="form-actions field-full">
+          <button type="button" class="btn-secondary" (click)="cancelarFormulario()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Guardar usuario' }}
+          </button>
+        </div>
+      </form>
+    </article>
+  }
+
+  <div class="toolbar">
+    <input
+      type="search"
+      class="input-search"
+      placeholder="Buscar por nombre, correo o rol..."
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando usuarios...</div>
+  } @else if (usuariosFiltrados().length === 0) {
+    <div class="state-box">No hay usuarios registrados que coincidan con la búsqueda.</div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Correo</th>
+            <th>Teléfono</th>
+            <th>Rol</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of usuariosFiltrados(); track u.idUsuario ?? u.correo) {
+            <tr>
+              <td>#{{ u.idUsuario }}</td>
+              <td class="cell-strong">{{ u.nombre }}</td>
+              <td>{{ u.correo }}</td>
+              <td>{{ u.telefono || '—' }}</td>
+              <td><span class="tag-role">{{ u.rol || 'LECTOR' }}</span></td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-active]="(u.estado || 'ACTIVO') === 'ACTIVO'"
+                  [class.badge-inactive]="u.estado === 'INACTIVO'"
+                >
+                  {{ u.estado || 'ACTIVO' }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

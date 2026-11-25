@@ -1,0 +1,127 @@
+<section class="personal-admin-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN DE EQUIPOS</span>
+      <h1>Personal de Bibliotecas</h1>
+      <p class="subtitle">Registra, edita y controla el estado del personal asignado a cada biblioteca.</p>
+    </div>
+
+    <button type="button" class="btn-primary" (click)="abrirNuevo()">+ Nuevo colaborador</button>
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  @if (mostrarFormulario()) {
+    <article class="form-card">
+      <h2>{{ editandoId() ? 'Editar colaborador' : 'Registrar colaborador' }}</h2>
+
+      <form [formGroup]="form" (ngSubmit)="guardar()" class="form-grid">
+        <div class="field">
+          <label for="pNombre">Nombre completo *</label>
+          <input id="pNombre" type="text" formControlName="nombre" placeholder="Ej. Laura Gómez" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <span class="field-error">Ingresa el nombre.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="pCorreo">Correo electrónico *</label>
+          <input id="pCorreo" type="email" formControlName="correo" placeholder="colaborador@colibro.com" />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <span class="field-error">Ingresa un correo válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="pTelefono">Teléfono</label>
+          <input id="pTelefono" type="text" formControlName="telefono" placeholder="Ej. 3150000000" />
+        </div>
+
+        <div class="field">
+          <label for="pCargo">Cargo *</label>
+          <input id="pCargo" type="text" formControlName="cargo" placeholder="Ej. Bibliotecario, Auxiliar..." />
+          @if (form.controls.cargo.touched && form.controls.cargo.invalid) {
+            <span class="field-error">El cargo es obligatorio.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="pBiblioteca">Biblioteca asignada *</label>
+          <select id="pBiblioteca" formControlName="idBiblioteca">
+            <option [ngValue]="0" disabled>Selecciona una biblioteca...</option>
+            @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
+              <option [ngValue]="bib.idBiblioteca">{{ bib.nombre }} ({{ bib.ciudad }})</option>
+            }
+          </select>
+          @if (form.controls.idBiblioteca.touched && form.controls.idBiblioteca.invalid) {
+            <span class="field-error">Selecciona una biblioteca.</span>
+          }
+        </div>
+
+        <div class="form-actions field-full">
+          <button type="button" class="btn-secondary" (click)="cancelarFormulario()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Guardar' }}
+          </button>
+        </div>
+      </form>
+    </article>
+  }
+
+  @if (cargando()) {
+    <div class="state-box">Cargando personal...</div>
+  } @else if (personalList().length === 0) {
+    <div class="state-box">No hay personal registrado todavía.</div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Cargo</th>
+            <th>Biblioteca</th>
+            <th>Correo</th>
+            <th>Estado</th>
+            <th class="col-actions">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of personalList(); track p.idPersonal ?? p.correo) {
+            <tr>
+              <td class="cell-strong">{{ p.nombre }}</td>
+              <td>{{ p.cargo }}</td>
+              <td>{{ obtenerNombreBiblioteca(p) }}</td>
+              <td>{{ p.correo }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-active]="(p.estado || 'ACTIVO') === 'ACTIVO'"
+                  [class.badge-inactive]="p.estado === 'INACTIVO'"
+                >
+                  {{ p.estado || 'ACTIVO' }}
+                </span>
+              </td>
+              <td class="cell-actions">
+                <button type="button" class="btn-table" (click)="abrirEdicion(p)">Editar</button>
+                <button
+                  type="button"
+                  class="btn-table"
+                  [class.btn-warn]="(p.estado || 'ACTIVO') === 'ACTIVO'"
+                  (click)="alternarEstado(p)"
+                >
+                  {{ (p.estado || 'ACTIVO') === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

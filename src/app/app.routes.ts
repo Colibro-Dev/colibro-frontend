@@ -10,6 +10,8 @@ import { ReservasListPage } from './features/reservas/pages/reservas-list-page/r
 import { ReservaCreatePage } from './features/reservas/pages/reserva-create-page/reserva-create-page';
 import { VentasListPage } from './features/ventas/pages/ventas-list-page/ventas-list-page';
 import { VentaCreatePage } from './features/ventas/pages/venta-create-page/venta-create-page';
+import { UsuariosPage } from './features/usuarios/pages/usuarios-page/usuarios-page';
+import { PersonalAdminPage } from './features/personal/pages/personal-admin-page/personal-admin-page';
 
 export const routes: Routes = [
   { path: '', component: InicioPage },
@@ -23,5 +25,7 @@ export const routes: Routes = [
   { path: 'reservas/nueva', component: ReservaCreatePage },
   { path: 'ventas', component: VentasListPage },
   { path: 'ventas/nueva', component: VentaCreatePage },
+  { path: 'usuarios', component: UsuariosPage },
+  { path: 'admin/personal', component: PersonalAdminPage },
   { path: '**', redirectTo: '' }
 ];
