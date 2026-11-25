@@ -1,0 +1,97 @@
+<section class="libro-detail-page">
+  <div class="top-actions">
+    <a routerLink="/libros" class="back-link">← Volver al catálogo</a>
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando detalle del libro...</div>
+  } @else if (error()) {
+    <div class="state-box state-error">
+      <p>{{ error() }}</p>
+      <a routerLink="/libros" class="btn-secondary">Ir al catálogo</a>
+    </div>
+  } @else if (libro(); as item) {
+    <article class="book-profile-card">
+      <header class="book-header">
+        <div class="title-block">
+          <div class="tags-row">
+            <span class="tag-classification">{{ obtenerNombreClasificacion(item) }}</span>
+            <span class="tag-category">{{ obtenerNombreCategoria(item) }}</span>
+          </div>
+
+          <h1>{{ item.titulo }}</h1>
+
+          @if (item.autor) {
+            <p class="author">Por {{ item.autor }}</p>
+          }
+        </div>
+
+        <div class="status-box">
+          <span
+            class="badge"
+            [class.badge-available]="estaDisponible(item)"
+            [class.badge-unavailable]="!estaDisponible(item)"
+          >
+            {{ estaDisponible(item) ? 'Disponible' : 'Agotado' }}
+          </span>
+          <span class="stock-count">{{ item.stock }} {{ item.stock === 1 ? 'ejemplar' : 'ejemplares' }} en stock</span>
+          <span class="price">{{ item.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+        </div>
+      </header>
+
+      @if (item.descripcion) {
+        <section class="description-section">
+          <h2>Sinopsis / Descripción</h2>
+          <p>{{ item.descripcion }}</p>
+        </section>
+      }
+
+      <section class="specs-grid">
+        <div class="spec-item">
+          <span class="label">ISBN</span>
+          <span class="value">{{ item.isbn }}</span>
+        </div>
+
+        <div class="spec-item">
+          <span class="label">Año de publicación</span>
+          <span class="value">{{ item.anioPublicacion }}</span>
+        </div>
+
+        <div class="spec-item">
+          <span class="label">Biblioteca donde se encuentra</span>
+          <a [routerLink]="['/bibliotecas', item.idBiblioteca]" class="value-link">
+            {{ obtenerNombreBiblioteca(item) }} →
+          </a>
+        </div>
+
+        <div class="spec-item">
+          <span class="label">Estado del registro</span>
+          <span class="value">{{ item.estado || (estaDisponible(item) ? 'DISPONIBLE' : 'AGOTADO') }}</span>
+        </div>
+      </section>
+
+      <footer class="book-actions">
+        @if (estaDisponible(item)) {
+          <a
+            [routerLink]="['/reservas/nueva']"
+            [queryParams]="{ libroId: item.idLibro, bibliotecaId: item.idBiblioteca }"
+            class="btn-primary"
+          >
+            Solicitar reserva
+          </a>
+          <a
+            [routerLink]="['/ventas/nueva']"
+            [queryParams]="{ libroId: item.idLibro, bibliotecaId: item.idBiblioteca }"
+            class="btn-secondary"
+          >
+            Registrar compra
+          </a>
+        } @else {
+          <div class="unavailable-notice">
+            Este ejemplar no tiene unidades disponibles actualmente en esta biblioteca.
+          </div>
+        }
+      </footer>
+    </article>
+  }
+</section>

@@ -1,0 +1,104 @@
+<section class="catalogo-page">
+  <header class="page-header">
+    <div>
+      <h1>Catálogo de libros</h1>
+      <p class="subtitle">Busca por título, autor o ISBN y filtra por biblioteca, categoría o clasificación.</p>
+    </div>
+    <button type="button" class="btn-secondary" (click)="cargarCatalogo()">Actualizar</button>
+  </header>
+
+  <div class="filters-panel">
+    <input
+      type="search"
+      class="input-search"
+      placeholder="Buscar por título, autor o ISBN..."
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+
+    <select
+      class="filter-select"
+      [value]="bibliotecaIdFiltro()"
+      (change)="bibliotecaIdFiltro.set($any($event.target).value)"
+    >
+      <option value="">Todas las bibliotecas</option>
+      @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
+        <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+      }
+    </select>
+
+    <select
+      class="filter-select"
+      [value]="categoriaIdFiltro()"
+      (change)="categoriaIdFiltro.set($any($event.target).value)"
+    >
+      <option value="">Todas las categorías</option>
+      @for (cat of categorias(); track cat.id ?? cat.idCategoria ?? cat.nombre) {
+        <option [value]="cat.id ?? cat.idCategoria">{{ cat.nombre }}</option>
+      }
+    </select>
+
+    <select
+      class="filter-select"
+      [value]="clasificacionIdFiltro()"
+      (change)="clasificacionIdFiltro.set($any($event.target).value)"
+    >
+      <option value="">Todas las clasificaciones</option>
+      @for (cla of clasificaciones(); track cla.id ?? cla.idClasificacion ?? cla.nombre) {
+        <option [value]="cla.id ?? cla.idClasificacion">{{ cla.nombre }}</option>
+      }
+    </select>
+
+    @if (busqueda() || bibliotecaIdFiltro() || categoriaIdFiltro() || clasificacionIdFiltro()) {
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando catálogo de libros...</div>
+  } @else if (error()) {
+    <div class="state-box state-error">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-secondary" (click)="cargarCatalogo()">Reintentar</button>
+    </div>
+  } @else if (librosFiltrados().length === 0) {
+    <div class="state-box">
+      <p>No se encontraron libros que coincidan con los filtros seleccionados.</p>
+    </div>
+  } @else {
+    <div class="grid">
+      @for (libro of librosFiltrados(); track libro.idLibro ?? libro.isbn) {
+        <article class="book-card">
+          <div class="card-top">
+            <span class="tag-classification">{{ obtenerNombreClasificacion(libro) }}</span>
+            <span
+              class="badge"
+              [class.badge-available]="estaDisponible(libro)"
+              [class.badge-unavailable]="!estaDisponible(libro)"
+            >
+              {{ estaDisponible(libro) ? 'Disponible (' + libro.stock + ')' : 'Agotado' }}
+            </span>
+          </div>
+
+          <h2>{{ libro.titulo }}</h2>
+          @if (libro.autor) {
+            <p class="author">{{ libro.autor }}</p>
+          }
+
+          <p class="meta"><strong>Categoría:</strong> {{ obtenerNombreCategoria(libro) }}</p>
+          <p class="meta"><strong>Biblioteca:</strong> {{ obtenerNombreBiblioteca(libro) }}</p>
+          <p class="meta"><strong>ISBN:</strong> {{ libro.isbn }} · <strong>Año:</strong> {{ libro.anioPublicacion }}</p>
+          <p class="price">{{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
+
+          @if (libro.idLibro) {
+            <div class="card-footer">
+              <a [routerLink]="['/libros', libro.idLibro]" class="link-detail">
+                Ver detalle →
+              </a>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

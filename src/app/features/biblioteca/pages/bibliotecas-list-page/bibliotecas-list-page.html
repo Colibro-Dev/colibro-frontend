@@ -1,0 +1,77 @@
+<section class="bibliotecas-page">
+  <header class="page-header">
+    <div>
+      <h1>Bibliotecas</h1>
+      <p class="subtitle">Consulta las bibliotecas registradas y filtra por nombre, dirección o ciudad.</p>
+    </div>
+    <button type="button" class="btn-secondary" (click)="cargarBibliotecas()">Actualizar</button>
+  </header>
+
+  <div class="filters-bar">
+    <input
+      type="search"
+      class="input-search"
+      placeholder="Buscar biblioteca por nombre o dirección..."
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+
+    <select
+      class="select-city"
+      [value]="ciudadSeleccionada()"
+      (change)="ciudadSeleccionada.set($any($event.target).value)"
+    >
+      <option value="">Todas las ciudades</option>
+      @for (ciudad of ciudadesDisponibles(); track ciudad) {
+        <option [value]="ciudad">{{ ciudad }}</option>
+      }
+    </select>
+
+    @if (busqueda() || ciudadSeleccionada()) {
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando bibliotecas...</div>
+  } @else if (error()) {
+    <div class="state-box state-error">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-secondary" (click)="cargarBibliotecas()">Reintentar</button>
+    </div>
+  } @else if (bibliotecasFiltradas().length === 0) {
+    <div class="state-box">
+      <p>No se encontraron bibliotecas con los filtros seleccionados.</p>
+    </div>
+  } @else {
+    <div class="grid">
+      @for (bib of bibliotecasFiltradas(); track bib.idBiblioteca ?? bib.nombre) {
+        <article class="card">
+          <div class="card-top">
+            <h2>{{ bib.nombre }}</h2>
+            <span
+              class="badge"
+              [class.badge-active]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
+              [class.badge-inactive]="bib.estado === 'INACTIVO'"
+            >
+              {{ bib.estado || 'ACTIVO' }}
+            </span>
+          </div>
+
+          <p class="meta"><strong>Ciudad:</strong> {{ bib.ciudad }}</p>
+          <p class="meta"><strong>Dirección:</strong> {{ bib.direccion }}</p>
+          <p class="meta"><strong>Horario:</strong> {{ bib.horario }}</p>
+          <p class="meta"><strong>Teléfono:</strong> {{ bib.telefono }}</p>
+
+          @if (bib.idBiblioteca) {
+            <div class="card-footer">
+              <a [routerLink]="['/bibliotecas', bib.idBiblioteca]" class="link-detail">
+                Ver detalle →
+              </a>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

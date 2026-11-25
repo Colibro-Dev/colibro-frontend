@@ -1,0 +1,112 @@
+<section class="catalogos-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">TAXONOMÍA Y ETIQUETAS</span>
+      <h1>Categorías y Clasificaciones</h1>
+      <p class="subtitle">Administra las categorías temáticas y las clasificaciones utilizadas en el catálogo de libros.</p>
+    </div>
+    <button type="button" class="btn-secondary" (click)="cargarCatalogos()">Actualizar</button>
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  <div class="two-columns">
+    <!-- Bloque Categorías -->
+    <article class="panel-card">
+      <h2>Categorías</h2>
+
+      <form [formGroup]="categoriaForm" (ngSubmit)="crearCategoria()" class="mini-form">
+        <div class="field">
+          <label for="catNombre">Nombre *</label>
+          <input id="catNombre" type="text" formControlName="nombre" placeholder="Ej. Literatura, Ciencia..." />
+          @if (categoriaForm.controls.nombre.touched && categoriaForm.controls.nombre.invalid) {
+            <span class="field-error">Ingresa un nombre de categoría.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="catDesc">Descripción</label>
+          <input id="catDesc" type="text" formControlName="descripcion" placeholder="Descripción breve (opcional)" />
+        </div>
+
+        <button type="submit" class="btn-primary" [disabled]="guardandoCategoria()">
+          {{ guardandoCategoria() ? 'Guardando...' : '+ Agregar categoría' }}
+        </button>
+      </form>
+
+      @if (cargando()) {
+        <p class="muted-text">Cargando categorías...</p>
+      } @else if (categorias().length === 0) {
+        <p class="muted-text">No hay categorías registradas.</p>
+      } @else {
+        <ul class="item-list">
+          @for (cat of categorias(); track cat.id ?? cat.idCategoria ?? cat.nombre) {
+            <li class="item-row">
+              <div>
+                <div class="item-title">{{ cat.nombre }}</div>
+                @if (cat.descripcion) {
+                  <div class="item-desc">{{ cat.descripcion }}</div>
+                }
+              </div>
+              <button type="button" class="btn-delete" (click)="eliminarCategoria(cat)">
+                Eliminar
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+
+    <!-- Bloque Clasificaciones -->
+    <article class="panel-card">
+      <h2>Clasificaciones</h2>
+
+      <form [formGroup]="clasificacionForm" (ngSubmit)="crearClasificacion()" class="mini-form">
+        <div class="field">
+          <label for="claNombre">Nombre *</label>
+          <input id="claNombre" type="text" formControlName="nombre" placeholder="Ej. Pública, Académica, Infantil..." />
+          @if (clasificacionForm.controls.nombre.touched && clasificacionForm.controls.nombre.invalid) {
+            <span class="field-error">Ingresa un nombre de clasificación.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="claDesc">Descripción</label>
+          <input id="claDesc" type="text" formControlName="descripcion" placeholder="Descripción breve (opcional)" />
+        </div>
+
+        <button type="submit" class="btn-primary" [disabled]="guardandoClasificacion()">
+          {{ guardandoClasificacion() ? 'Guardando...' : '+ Agregar clasificación' }}
+        </button>
+      </form>
+
+      @if (cargando()) {
+        <p class="muted-text">Cargando clasificaciones...</p>
+      } @else if (clasificaciones().length === 0) {
+        <p class="muted-text">No hay clasificaciones registradas.</p>
+      } @else {
+        <ul class="item-list">
+          @for (cla of clasificaciones(); track cla.id ?? cla.idClasificacion ?? cla.nombre) {
+            <li class="item-row">
+              <div>
+                <div class="item-title">{{ cla.nombre }}</div>
+                @if (cla.descripcion) {
+                  <div class="item-desc">{{ cla.descripcion }}</div>
+                }
+              </div>
+              <button type="button" class="btn-delete" (click)="eliminarClasificacion(cla)">
+                Eliminar
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+  </div>
+</section>

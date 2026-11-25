@@ -1,1 +1,61 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  /* Colores principales */
+  --color-primary: #173D64;
+  --color-secondary: #064A82;
+  --color-tertiary: #F4C400;
+  --color-brand-red: #A70D2A;
+  --color-brand-blue: #1769A5;
+
+  /* Neutros */
+  --color-bg-page: #F7F9FB;
+  --color-bg-surface: #FFFFFF;
+  --color-border: #DCE2E7;
+  --color-text-primary: #1F2526;
+  --color-text-secondary: #66727D;
+
+  /* Estados */
+  --color-success: #28A745;
+  --color-error: #DC3545;
+  --color-warning: #FFC107;
+  --color-info: #17A2B8;
+
+  /* Badges de clasificación */
+  --badge-publicas-bg: #E8F1FF;
+  --badge-publicas-text: #4975A6;
+  --badge-independientes-bg: #F0E5FF;
+  --badge-independientes-text: #8057B5;
+  --badge-universidad-bg: #E2F4E8;
+  --badge-universidad-text: #4F8A62;
+  --badge-nacional-bg: #FFF0E1;
+  --badge-nacional-text: #B56B2A;
+  --badge-municipal-bg: #E5F7F5;
+  --badge-municipal-text: #318277;
+  --badge-privadas-bg: #FDE8ED;
+  --badge-privadas-text: #A64D67;
+
+  /* Tipografía y espaciado base (4px) */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Lora', Georgia, serif;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-page);
+}

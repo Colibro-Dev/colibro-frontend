@@ -1,0 +1,63 @@
+<section class="detail-page">
+  <div class="top-actions">
+    <a routerLink="/bibliotecas" class="back-link">← Volver a bibliotecas</a>
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando perfil de la biblioteca...</div>
+  } @else if (error()) {
+    <div class="state-box state-error">
+      <p>{{ error() }}</p>
+      <a routerLink="/bibliotecas" class="btn-secondary">Ir al listado</a>
+    </div>
+  } @else if (biblioteca(); as bib) {
+    <article class="profile-card">
+      <div class="profile-header">
+        <div>
+          <span class="eyebrow">PERFIL DE BIBLIOTECA</span>
+          <h1>{{ bib.nombre }}</h1>
+        </div>
+        <span
+          class="badge"
+          [class.badge-active]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
+          [class.badge-inactive]="bib.estado === 'INACTIVO'"
+        >
+          {{ bib.estado || 'ACTIVO' }}
+        </span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Ciudad</span>
+          <span class="value">{{ bib.ciudad }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Dirección</span>
+          <span class="value">{{ bib.direccion }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Horario</span>
+          <span class="value">{{ bib.horario }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Teléfono</span>
+          <span class="value">{{ bib.telefono }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Correo electrónico</span>
+          <span class="value">{{ bib.correo }}</span>
+        </div>
+      </div>
+
+      <div class="profile-footer">
+        <a
+          [routerLink]="['/libros']"
+          [queryParams]="{ bibliotecaId: bib.idBiblioteca }"
+          class="btn-primary"
+        >
+          Ver catálogo de esta biblioteca
+        </a>
+      </div>
+    </article>
+  }
+</section>

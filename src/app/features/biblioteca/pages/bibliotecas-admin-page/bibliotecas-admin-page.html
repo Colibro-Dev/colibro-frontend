@@ -1,0 +1,137 @@
+<section class="admin-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN GENERAL</span>
+      <h1>Gestión de Bibliotecas</h1>
+      <p class="subtitle">Crea, edita y controla el estado operativo de las bibliotecas registradas.</p>
+    </div>
+
+    <button type="button" class="btn-primary" (click)="abrirNueva()">
+      + Nueva biblioteca
+    </button>
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  @if (mostrarFormulario()) {
+    <article class="form-card">
+      <h2>{{ bibliotecaEditandoId() ? 'Editar biblioteca' : 'Registrar nueva biblioteca' }}</h2>
+
+      <form [formGroup]="form" (ngSubmit)="guardar()" class="form-grid">
+        <div class="field">
+          <label for="nombre">Nombre *</label>
+          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej. Biblioteca Central" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <span class="field-error">Ingresa un nombre válido (mínimo 3 caracteres).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="ciudad">Ciudad *</label>
+          <input id="ciudad" type="text" formControlName="ciudad" placeholder="Ej. Armenia" />
+          @if (form.controls.ciudad.touched && form.controls.ciudad.invalid) {
+            <span class="field-error">La ciudad es obligatoria.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="direccion">Dirección *</label>
+          <input id="direccion" type="text" formControlName="direccion" placeholder="Ej. Carrera 14 # 22-10" />
+          @if (form.controls.direccion.touched && form.controls.direccion.invalid) {
+            <span class="field-error">La dirección es obligatoria.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="telefono">Teléfono *</label>
+          <input id="telefono" type="text" formControlName="telefono" placeholder="Ej. 3001234567" />
+          @if (form.controls.telefono.touched && form.controls.telefono.invalid) {
+            <span class="field-error">El teléfono es obligatorio.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="correo">Correo electrónico *</label>
+          <input id="correo" type="email" formControlName="correo" placeholder="contacto@biblioteca.com" />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <span class="field-error">Ingresa un correo electrónico válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="horario">Horario de atención *</label>
+          <input id="horario" type="text" formControlName="horario" placeholder="Lunes a Sábado 8:00 AM - 6:00 PM" />
+          @if (form.controls.horario.touched && form.controls.horario.invalid) {
+            <span class="field-error">El horario es obligatorio.</span>
+          }
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="cancelarFormulario()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Guardar biblioteca' }}
+          </button>
+        </div>
+      </form>
+    </article>
+  }
+
+  @if (cargando()) {
+    <div class="state-box">Cargando bibliotecas...</div>
+  } @else if (bibliotecas().length === 0) {
+    <div class="state-box">No hay bibliotecas registradas todavía.</div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Ciudad</th>
+            <th>Dirección</th>
+            <th>Correo</th>
+            <th>Estado</th>
+            <th class="col-actions">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.correo) {
+            <tr>
+              <td class="cell-strong">{{ bib.nombre }}</td>
+              <td>{{ bib.ciudad }}</td>
+              <td>{{ bib.direccion }}</td>
+              <td>{{ bib.correo }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-active]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
+                  [class.badge-inactive]="bib.estado === 'INACTIVO'"
+                >
+                  {{ bib.estado || 'ACTIVO' }}
+                </span>
+              </td>
+              <td class="cell-actions">
+                <button type="button" class="btn-table" (click)="abrirEdicion(bib)">
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  class="btn-table"
+                  [class.btn-warn]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
+                  (click)="alternarEstado(bib)"
+                >
+                  {{ (bib.estado || 'ACTIVO') === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
