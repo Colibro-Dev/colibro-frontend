@@ -1,0 +1,83 @@
+<section class="venta-create-page">
+  <div class="top-actions">
+    <a routerLink="/libros" class="back-link">← Volver al catálogo</a>
+  </div>
+
+  <header class="page-header">
+    <span class="eyebrow">TRANSACCIONES Y CAJA</span>
+    <h1>Registrar venta de libro</h1>
+    <p class="subtitle">Registra la venta de ejemplares disponibles y actualiza automáticamente el inventario.</p>
+  </header>
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  <article class="form-card">
+    <form [formGroup]="form" (ngSubmit)="registrarVenta()" class="form-grid">
+      <div class="field">
+        <label for="idUsuario">ID de usuario / comprador *</label>
+        <input id="idUsuario" type="number" min="1" formControlName="idUsuario" />
+        @if (form.controls.idUsuario.touched && form.controls.idUsuario.invalid) {
+          <span class="field-error">Ingresa un ID de usuario válido.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="idBiblioteca">Biblioteca *</label>
+        <select id="idBiblioteca" formControlName="idBiblioteca">
+          <option [ngValue]="0" disabled>Selecciona una biblioteca...</option>
+          @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
+            <option [ngValue]="bib.idBiblioteca">{{ bib.nombre }} ({{ bib.ciudad }})</option>
+          }
+        </select>
+        @if (form.controls.idBiblioteca.touched && form.controls.idBiblioteca.invalid) {
+          <span class="field-error">Selecciona una biblioteca.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="idLibro">Libro *</label>
+        <select id="idLibro" formControlName="idLibro">
+          <option [ngValue]="0" disabled>Selecciona un libro...</option>
+          @for (lib of libros(); track lib.idLibro ?? lib.isbn) {
+            <option [ngValue]="lib.idLibro" [disabled]="(lib.stock ?? 0) <= 0">
+              {{ lib.titulo }} — Stock: {{ lib.stock }} ({{ lib.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }})
+            </option>
+          }
+        </select>
+        @if (form.controls.idLibro.touched && form.controls.idLibro.invalid) {
+          <span class="field-error">Selecciona un libro.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="cantidad">Cantidad *</label>
+        <input id="cantidad" type="number" min="1" formControlName="cantidad" />
+        @if (form.controls.cantidad.touched && form.controls.cantidad.invalid) {
+          <span class="field-error">La cantidad mínima es 1.</span>
+        }
+      </div>
+
+      @if (libroSeleccionado(); as sel) {
+        <div class="summary-box field-full">
+          <div><strong>Libro:</strong> {{ sel.titulo }} · <strong>Stock:</strong> {{ sel.stock }}</div>
+          <div class="total-highlight">
+            Total estimado: {{ totalEstimado() | currency:'COP':'symbol-narrow':'1.0-0' }}
+          </div>
+        </div>
+      }
+
+      <div class="form-actions field-full">
+        <a routerLink="/ventas" class="btn-secondary">Ver historial de ventas</a>
+        <button type="submit" class="btn-primary" [disabled]="guardando()">
+          {{ guardando() ? 'Procesando...' : 'Confirmar venta' }}
+        </button>
+      </div>
+    </form>
+  </article>
+</section>

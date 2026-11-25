@@ -8,6 +8,8 @@ import { LibroDetailPage } from './features/libros/pages/libro-detail-page/libro
 import { CatalogosAdminPage } from './features/libros/pages/catalogos-admin-page/catalogos-admin-page';
 import { ReservasListPage } from './features/reservas/pages/reservas-list-page/reservas-list-page';
 import { ReservaCreatePage } from './features/reservas/pages/reserva-create-page/reserva-create-page';
+import { VentasListPage } from './features/ventas/pages/ventas-list-page/ventas-list-page';
+import { VentaCreatePage } from './features/ventas/pages/venta-create-page/venta-create-page';
 
 export const routes: Routes = [
   { path: '', component: InicioPage },
@@ -19,5 +21,7 @@ export const routes: Routes = [
   { path: 'admin/catalogos', component: CatalogosAdminPage },
   { path: 'reservas', component: ReservasListPage },
   { path: 'reservas/nueva', component: ReservaCreatePage },
+  { path: 'ventas', component: VentasListPage },
+  { path: 'ventas/nueva', component: VentaCreatePage },
   { path: '**', redirectTo: '' }
 ];

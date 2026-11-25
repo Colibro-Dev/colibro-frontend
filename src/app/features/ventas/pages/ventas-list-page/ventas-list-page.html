@@ -1,0 +1,71 @@
+<section class="ventas-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">TRANSACCIONES Y CAJA</span>
+      <h1>Historial de Ventas</h1>
+      <p class="subtitle">Consulta las ventas realizadas, cantidades vendidas y montos recaudados.</p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarVentas()">Actualizar</button>
+      <a routerLink="/ventas/nueva" class="btn-primary">+ Nueva venta</a>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input
+      type="search"
+      class="input-search"
+      placeholder="Buscar por libro, biblioteca, usuario o # de venta..."
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+
+    <div class="summary-chip">
+      <span>Total filtrado:</span>
+      <strong>{{ recaudacionTotal() | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando ventas...</div>
+  } @else if (error()) {
+    <div class="state-box state-error">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-secondary" (click)="cargarVentas()">Reintentar</button>
+    </div>
+  } @else if (ventasFiltradas().length === 0) {
+    <div class="state-box">No se encontraron ventas registradas.</div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Libro</th>
+            <th>Biblioteca</th>
+            <th>Usuario</th>
+            <th>Cant.</th>
+            <th>Total</th>
+            <th>Fecha</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of ventasFiltradas(); track v.idVenta) {
+            <tr>
+              <td>#{{ v.idVenta }}</td>
+              <td class="cell-strong">{{ v.tituloLibro || ('Libro #' + v.idLibro) }}</td>
+              <td>{{ v.nombreBiblioteca || ('Biblioteca #' + v.idBiblioteca) }}</td>
+              <td>{{ v.nombreUsuario || ('Usuario #' + v.idUsuario) }}</td>
+              <td>{{ v.cantidad }}</td>
+              <td class="cell-strong">
+                {{ (v.total ?? ((v.precioUnitario ?? 0) * v.cantidad)) | currency:'COP':'symbol-narrow':'1.0-0' }}
+              </td>
+              <td>{{ v.fechaVenta ? (v.fechaVenta | date:'short') : '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
