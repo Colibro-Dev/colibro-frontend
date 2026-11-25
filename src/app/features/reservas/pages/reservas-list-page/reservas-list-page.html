@@ -1,0 +1,95 @@
+<section class="reservas-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">PRÉSTAMOS Y RESERVAS</span>
+      <h1>Reservas</h1>
+      <p class="subtitle">Consulta las reservas registradas, filtra por estado y gestiona entregas o cancelaciones.</p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarReservas()">Actualizar</button>
+      <a routerLink="/reservas/nueva" class="btn-primary">+ Nueva reserva</a>
+    </div>
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  <div class="filters-bar">
+    <select
+      class="select-filter"
+      [value]="estadoFiltro()"
+      (change)="estadoFiltro.set($any($event.target).value)"
+    >
+      <option value="">Todos los estados</option>
+      <option value="PENDIENTE">PENDIENTE</option>
+      <option value="CONFIRMADA">CONFIRMADA</option>
+      <option value="DEVUELTA">DEVUELTA</option>
+      <option value="CANCELADA">CANCELADA</option>
+    </select>
+  </div>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando reservas...</div>
+  } @else if (reservasFiltradas().length === 0) {
+    <div class="state-box">No hay reservas que coincidan con el filtro seleccionado.</div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Libro</th>
+            <th>Biblioteca</th>
+            <th>Usuario</th>
+            <th>Cant.</th>
+            <th>Estado</th>
+            <th class="col-actions">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (res of reservasFiltradas(); track res.idReserva) {
+            <tr>
+              <td>#{{ res.idReserva }}</td>
+              <td class="cell-strong">{{ res.tituloLibro || ('Libro #' + res.idLibro) }}</td>
+              <td>{{ res.nombreBiblioteca || ('Biblioteca #' + res.idBiblioteca) }}</td>
+              <td>{{ res.nombreUsuario || ('Usuario #' + res.idUsuario) }}</td>
+              <td>{{ res.cantidad }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-pending]="(res.estado || 'PENDIENTE') === 'PENDIENTE'"
+                  [class.badge-confirmed]="res.estado === 'CONFIRMADA' || res.estado === 'DEVUELTA'"
+                  [class.badge-cancelled]="res.estado === 'CANCELADA'"
+                >
+                  {{ res.estado || 'PENDIENTE' }}
+                </span>
+              </td>
+              <td class="cell-actions">
+                @if ((res.estado || 'PENDIENTE') === 'PENDIENTE') {
+                  <button type="button" class="btn-table" (click)="actualizarEstado(res, 'CONFIRMADA')">
+                    Confirmar
+                  </button>
+                  <button type="button" class="btn-table btn-danger" (click)="cancelar(res)">
+                    Cancelar
+                  </button>
+                } @else if (res.estado === 'CONFIRMADA') {
+                  <button type="button" class="btn-table" (click)="actualizarEstado(res, 'DEVUELTA')">
+                    Marcar devuelta
+                  </button>
+                } @else {
+                  <span class="muted-cell">Sin acciones</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
