@@ -1,67 +1,64 @@
-<section class="ventas-page">
+<section class="ventas-list-page">
   <header class="page-header">
     <div>
-      <span class="eyebrow">TRANSACCIONES Y CAJA</span>
       <h1>Historial de Ventas</h1>
-      <p class="subtitle">Consulta las ventas realizadas, cantidades vendidas y montos recaudados.</p>
+      <p class="subtitle">Consulta el detalle de ventas con comprador, biblioteca, personal y filtros.</p>
     </div>
-
-    <div class="header-actions">
-      <button type="button" class="btn-secondary" (click)="cargarVentas()">Actualizar</button>
-      <a routerLink="/ventas/nueva" class="btn-primary">+ Nueva venta</a>
-    </div>
+    <a routerLink="/ventas/nueva" class="btn-primary">+ Registrar venta</a>
   </header>
 
-  <div class="toolbar">
+  <div class="filters-bar">
+    <select
+      [value]="bibliotecaFiltro()"
+      (change)="bibliotecaFiltro.set($any($event.target).value)"
+    >
+      <option value="">Todas las bibliotecas</option>
+      @for (bib of bibliotecas(); track bib.idBiblioteca) {
+        <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+      }
+    </select>
+
     <input
-      type="search"
-      class="input-search"
-      placeholder="Buscar por libro, biblioteca, usuario o # de venta..."
-      [value]="busqueda()"
-      (input)="busqueda.set($any($event.target).value)"
+      type="date"
+      [value]="fechaFiltro()"
+      (change)="fechaFiltro.set($any($event.target).value)"
     />
 
-    <div class="summary-chip">
-      <span>Total filtrado:</span>
-      <strong>{{ recaudacionTotal() | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
-    </div>
+    @if (bibliotecaFiltro() || fechaFiltro()) {
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+    }
   </div>
 
   @if (cargando()) {
-    <div class="state-box">Cargando ventas...</div>
-  } @else if (error()) {
-    <div class="state-box state-error">
-      <p>{{ error() }}</p>
-      <button type="button" class="btn-secondary" (click)="cargarVentas()">Reintentar</button>
-    </div>
+    <div class="state-box">Cargando historial de ventas...</div>
   } @else if (ventasFiltradas().length === 0) {
-    <div class="state-box">No se encontraron ventas registradas.</div>
+    <div class="state-box">No se encontraron ventas para los filtros seleccionados.</div>
   } @else {
     <div class="table-wrapper">
       <table class="data-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Libro</th>
+            <th>Usuario comprador</th>
             <th>Biblioteca</th>
-            <th>Usuario</th>
-            <th>Cant.</th>
+            <th>Libro</th>
+            <th>Personal</th>
+            <th>Cantidad</th>
             <th>Total</th>
             <th>Fecha</th>
           </tr>
         </thead>
         <tbody>
-          @for (v of ventasFiltradas(); track v.idVenta) {
+          @for (v of ventasFiltradas(); track obtenerId(v) ?? $index) {
             <tr>
-              <td>#{{ v.idVenta }}</td>
-              <td class="cell-strong">{{ v.tituloLibro || ('Libro #' + v.idLibro) }}</td>
-              <td>{{ v.nombreBiblioteca || ('Biblioteca #' + v.idBiblioteca) }}</td>
-              <td>{{ v.nombreUsuario || ('Usuario #' + v.idUsuario) }}</td>
-              <td>{{ v.cantidad }}</td>
-              <td class="cell-strong">
-                {{ (v.total ?? ((v.precioUnitario ?? 0) * v.cantidad)) | currency:'COP':'symbol-narrow':'1.0-0' }}
-              </td>
-              <td>{{ v.fechaVenta ? (v.fechaVenta | date:'short') : '—' }}</td>
+              <td>{{ obtenerId(v) ?? ($index + 1) }}</td>
+              <td>{{ obtenerUsuarioLabel(v) }}</td>
+              <td>{{ obtenerBibliotecaLabel(v) }}</td>
+              <td>{{ obtenerLibroLabel(v) }}</td>
+              <td>{{ obtenerPersonalLabel(v) }}</td>
+              <td>{{ v.cantidad ?? 1 }}</td>
+              <td>{{ (v.total ?? 0) | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+              <td>{{ obtenerFecha(v) }}</td>
             </tr>
           }
         </tbody>

@@ -7,6 +7,9 @@ import { CatalogoItem, Libro } from '../models/libro.model';
   providedIn: 'root'
 })
 export class LibroService {
+actualizarLibro(id: number, libro: Libro): Observable<Libro> {
+  return this.http.put<Libro>(`${this.apiBase}/libros/${id}`, libro);
+}
   private readonly http = inject(HttpClient);
   private readonly apiBase = 'http://localhost:8080/api';
 

@@ -1,0 +1,281 @@
+<section class="libros-admin-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">CATÁLOGO E INVENTARIO</span>
+      <h1>Gestión de Libros y Existencias</h1>
+      <p class="subtitle">
+        Registra libros, edita fichas bibliográficas, ajusta existencias y controla disponibilidad conservando la trazabilidad.
+      </p>
+    </div>
+
+    @if (puedeGestionarLibros()) {
+      <button type="button" class="btn-primary" (click)="abrirNuevo()">
+        + Registrar libro
+      </button>
+    }
+  </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  @if (!puedeGestionarLibros()) {
+    <div class="state-box">No tienes permisos para administrar el catálogo ni el inventario.</div>
+  } @else {
+    @if (mostrarFormulario()) {
+      <article class="form-card">
+        <h2>{{ libroEditandoId() ? 'Editar libro e inventario' : 'Registrar nuevo libro' }}</h2>
+
+        <form [formGroup]="form" (ngSubmit)="guardar()" class="form-grid">
+          <div class="field">
+            <label for="titulo">Título *</label>
+            <input id="titulo" type="text" formControlName="titulo" placeholder="Ej. Cien años de soledad" />
+            @if (form.controls.titulo.touched && form.controls.titulo.invalid) {
+              <span class="field-error">El título es obligatorio (mínimo 2 caracteres).</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="autor">Autor *</label>
+            <input id="autor" type="text" formControlName="autor" placeholder="Ej. Gabriel García Márquez" />
+            @if (form.controls.autor.touched && form.controls.autor.invalid) {
+              <span class="field-error">El autor es obligatorio.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="isbn">ISBN *</label>
+            <input id="isbn" type="text" formControlName="isbn" placeholder="Ej. 978-958-04-0000-0" />
+            @if (form.controls.isbn.touched && form.controls.isbn.invalid) {
+              <span class="field-error">Ingresa un ISBN válido.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="anioPublicacion">Año de publicación *</label>
+            <input id="anioPublicacion" type="number" formControlName="anioPublicacion" />
+            @if (form.controls.anioPublicacion.touched && form.controls.anioPublicacion.invalid) {
+              <span class="field-error">Ingresa un año válido.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="idBiblioteca">Biblioteca *</label>
+            <select id="idBiblioteca" formControlName="idBiblioteca">
+              <option [ngValue]="0" disabled>Selecciona una biblioteca</option>
+              @for (bib of bibliotecasDisponibles(); track bib.idBiblioteca) {
+                <option [ngValue]="bib.idBiblioteca">
+                  {{ bib.nombre }} ({{ bib.estado || 'ACTIVO' }})
+                </option>
+              }
+            </select>
+            @if (form.controls.idBiblioteca.touched && form.controls.idBiblioteca.invalid) {
+              <span class="field-error">Selecciona una biblioteca válida.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="idCategoria">Categoría *</label>
+            <select id="idCategoria" formControlName="idCategoria">
+              <option [ngValue]="0" disabled>Selecciona una categoría</option>
+              @for (cat of categorias(); track cat.id ?? cat.idCategoria) {
+                <option [ngValue]="cat.id ?? cat.idCategoria">{{ cat.nombre }}</option>
+              }
+            </select>
+            @if (form.controls.idCategoria.touched && form.controls.idCategoria.invalid) {
+              <span class="field-error">Selecciona una categoría.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="idClasificacion">Clasificación *</label>
+            <select id="idClasificacion" formControlName="idClasificacion">
+              <option [ngValue]="0" disabled>Selecciona una clasificación</option>
+              @for (clas of clasificaciones(); track clas.id ?? clas.idClasificacion) {
+                <option [ngValue]="clas.id ?? clas.idClasificacion">{{ clas.nombre }}</option>
+              }
+            </select>
+            @if (form.controls.idClasificacion.touched && form.controls.idClasificacion.invalid) {
+              <span class="field-error">Selecciona una clasificación.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="precioLibro">Precio de venta *</label>
+            <input id="precioLibro" type="number" min="0" step="100" formControlName="precioLibro" />
+            @if (form.controls.precioLibro.touched && form.controls.precioLibro.invalid) {
+              <span class="field-error">Ingresa un precio válido (0 o superior).</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="stock">Existencias (Stock) *</label>
+            <input id="stock" type="number" min="0" formControlName="stock" />
+            @if (form.controls.stock.touched && form.controls.stock.invalid) {
+              <span class="field-error">El stock no puede ser negativo.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="estado">Estado *</label>
+            <select id="estado" formControlName="estado">
+              <option value="ACTIVO">ACTIVO</option>
+              <option value="INACTIVO">INACTIVO</option>
+            </select>
+          </div>
+
+          <div class="field field-full">
+            <label for="descripcion">Descripción / Sinopsis</label>
+            <textarea
+              id="descripcion"
+              rows="2"
+              formControlName="descripcion"
+              placeholder="Breve descripción del ejemplar..."
+            ></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" (click)="cancelarFormulario()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando...' : 'Guardar libro' }}
+            </button>
+          </div>
+        </form>
+      </article>
+    }
+
+    <div class="filters-bar">
+      <input
+        type="search"
+        class="input-search"
+        placeholder="Buscar por título, autor o ISBN..."
+        [value]="busqueda()"
+        (input)="busqueda.set($any($event.target).value)"
+      />
+
+      <select
+        class="select-filter"
+        [value]="bibliotecaFiltro()"
+        (change)="bibliotecaFiltro.set($any($event.target).value)"
+      >
+        <option value="">Todas las bibliotecas permitidas</option>
+        @for (bib of bibliotecasDisponibles(); track bib.idBiblioteca) {
+          <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+        }
+      </select>
+
+      <select
+        class="select-filter"
+        [value]="estadoFiltro()"
+        (change)="estadoFiltro.set($any($event.target).value)"
+      >
+        <option value="">Todos los estados</option>
+        <option value="ACTIVO">ACTIVO</option>
+        <option value="INACTIVO">INACTIVO</option>
+      </select>
+
+      @if (busqueda() || bibliotecaFiltro() || estadoFiltro()) {
+        <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+      }
+    </div>
+
+    @if (cargando()) {
+      <div class="state-box">Cargando inventario de libros...</div>
+    } @else if (librosFiltrados().length === 0) {
+      <div class="state-box">No se encontraron libros con los criterios seleccionados.</div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Título / Autor</th>
+              <th>ISBN</th>
+              <th>Biblioteca</th>
+              <th>Categoría / Clasif.</th>
+              <th>Precio</th>
+              <th>Existencias</th>
+              <th>Estado</th>
+              <th class="col-actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (libro of librosFiltrados(); track libro.idLibro ?? libro.isbn) {
+              <tr>
+                <td>
+                  <div class="cell-strong">{{ libro.titulo }}</div>
+                  <div class="cell-sub">{{ libro.autor || 'Autor no registrado' }} ({{ libro.anioPublicacion }})</div>
+                </td>
+                <td>{{ libro.isbn }}</td>
+                <td>{{ obtenerNombreBiblioteca(libro) }}</td>
+                <td>
+                  <div>{{ obtenerNombreCategoria(libro) }}</div>
+                  <div class="cell-sub">{{ obtenerNombreClasificacion(libro) }}</div>
+                </td>
+                <td>{{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+                <td>
+                  <div class="stock-control">
+                    <button
+                      type="button"
+                      class="btn-stock"
+                      title="Restar 1 ejemplar"
+                      [disabled]="libro.stock <= 0"
+                      (click)="ajustarStock(libro, -1)"
+                    >
+                      -
+                    </button>
+                    <span class="stock-value" [class.stock-zero]="libro.stock === 0">
+                      {{ libro.stock }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn-stock"
+                      title="Sumar 1 ejemplar"
+                      (click)="ajustarStock(libro, 1)"
+                    >
+                      +
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-active]="(libro.estado || 'ACTIVO') === 'ACTIVO'"
+                    [class.badge-inactive]="libro.estado === 'INACTIVO'"
+                  >
+                    {{ libro.estado || 'ACTIVO' }}
+                  </span>
+                </td>
+                <td class="cell-actions">
+                  <button type="button" class="btn-table" (click)="abrirEdicion(libro)">
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-table"
+                    [class.btn-warn]="(libro.estado || 'ACTIVO') === 'ACTIVO'"
+                    (click)="alternarEstadoLibro(libro)"
+                  >
+                    {{ (libro.estado || 'ACTIVO') === 'ACTIVO' ? 'Inactivar' : 'Activar' }}
+                  </button>
+                  @if (puedeEliminarDefinitivamente()) {
+                    <button
+                      type="button"
+                      class="btn-table btn-danger"
+                      (click)="eliminarDefinitivo(libro)"
+                    >
+                      Eliminar
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

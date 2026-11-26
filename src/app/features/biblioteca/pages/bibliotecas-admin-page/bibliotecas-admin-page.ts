@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
@@ -23,6 +23,39 @@ export class BibliotecasAdminPage implements OnInit {
   mostrarFormulario = signal<boolean>(false);
   bibliotecaEditandoId = signal<number | null>(null);
 
+  readonly rolActual = computed(() => this.obtenerRolActual());
+
+  readonly esAdminGeneral = computed(() => {
+    const rol = this.rolActual();
+    return rol === 'SUPER_ADMIN' || rol === 'SUPERADMIN' || rol === 'ROLE_SUPER_ADMIN' || rol === 'ADMIN_GENERAL';
+  });
+
+  readonly esAdminBiblioteca = computed(() => {
+    const rol = this.rolActual();
+    return rol === 'ADMINISTRADOR_BIBLIOTECA' || rol === 'ADMIN_BIBLIOTECA' || rol === 'ROLE_ADMINISTRADOR_BIBLIOTECA';
+  });
+
+  readonly puedeCrearBiblioteca = computed(() => this.esAdminGeneral());
+
+  readonly puedeAdministrarPagina = computed(() => this.esAdminGeneral() || this.esAdminBiblioteca());
+
+  private readonly idsBibliotecasAsignadas = computed<number[]>(() => {
+    return this.obtenerIdsBibliotecasAsignadas();
+  });
+
+  readonly bibliotecasVisibles = computed(() => {
+    const lista = this.bibliotecas();
+    if (this.esAdminGeneral()) {
+      return lista;
+    }
+    if (this.esAdminBiblioteca()) {
+      const asignadas = this.idsBibliotecasAsignadas();
+      if (asignadas.length === 0) return [];
+      return lista.filter((b) => b.idBiblioteca != null && asignadas.includes(Number(b.idBiblioteca)));
+    }
+    return [];
+  });
+
   form = this.fb.nonNullable.group({
     nombre: ['', [Validators.required, Validators.minLength(3)]],
     direccion: ['', [Validators.required]],
@@ -33,10 +66,23 @@ export class BibliotecasAdminPage implements OnInit {
   });
 
   ngOnInit(): void {
+    if (!this.puedeAdministrarPagina()) {
+      this.mensajeError.set('No tienes permisos para administrar bibliotecas.');
+      return;
+    }
     this.cargarBibliotecas();
   }
 
+  puedeGestionarBiblioteca(bib: Biblioteca): boolean {
+    if (this.esAdminGeneral()) return true;
+    if (this.esAdminBiblioteca() && bib.idBiblioteca != null) {
+      return this.idsBibliotecasAsignadas().includes(Number(bib.idBiblioteca));
+    }
+    return false;
+  }
+
   cargarBibliotecas(): void {
+    if (!this.puedeAdministrarPagina()) return;
     this.cargando.set(true);
     this.limpiarMensajes();
 
@@ -53,6 +99,10 @@ export class BibliotecasAdminPage implements OnInit {
   }
 
   abrirNueva(): void {
+    if (!this.puedeCrearBiblioteca()) {
+      this.mensajeError.set('Solo el Administrador General puede crear nuevas bibliotecas.');
+      return;
+    }
     this.limpiarMensajes();
     this.bibliotecaEditandoId.set(null);
     this.form.reset({
@@ -67,7 +117,10 @@ export class BibliotecasAdminPage implements OnInit {
   }
 
   abrirEdicion(bib: Biblioteca): void {
-    if (!bib.idBiblioteca) return;
+    if (!bib.idBiblioteca || !this.puedeGestionarBiblioteca(bib)) {
+      this.mensajeError.set('No tienes permisos para editar esta biblioteca.');
+      return;
+    }
     this.limpiarMensajes();
     this.bibliotecaEditandoId.set(bib.idBiblioteca);
     this.form.patchValue({
@@ -88,6 +141,19 @@ export class BibliotecasAdminPage implements OnInit {
   }
 
   guardar(): void {
+    const idEditando = this.bibliotecaEditandoId();
+    if (!idEditando && !this.puedeCrearBiblioteca()) {
+      this.mensajeError.set('Solo el Administrador General puede crear nuevas bibliotecas.');
+      return;
+    }
+    if (idEditando) {
+      const bibObjetivo = this.bibliotecas().find((b) => Number(b.idBiblioteca) === Number(idEditando));
+      if (bibObjetivo && !this.puedeGestionarBiblioteca(bibObjetivo)) {
+        this.mensajeError.set('No tienes permisos para editar esta biblioteca.');
+        return;
+      }
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -97,7 +163,6 @@ export class BibliotecasAdminPage implements OnInit {
     this.limpiarMensajes();
 
     const payload: Biblioteca = this.form.getRawValue();
-    const idEditando = this.bibliotecaEditandoId();
 
     const peticion$ = idEditando
       ? this.bibliotecaService.actualizar(idEditando, payload)
@@ -117,14 +182,20 @@ export class BibliotecasAdminPage implements OnInit {
       },
       error: (err) => {
         this.guardando.set(false);
-        const detalle = err?.error?.message || err?.error || 'Verifica que el correo no esté duplicado y los datos sean válidos.';
+        const detalle =
+          err?.error?.message ||
+          err?.error ||
+          'Verifica que el correo no esté duplicado y los datos sean válidos.';
         this.mensajeError.set(`No se pudo guardar la biblioteca: ${detalle}`);
       }
     });
   }
 
   alternarEstado(bib: Biblioteca): void {
-    if (!bib.idBiblioteca) return;
+    if (!bib.idBiblioteca || !this.puedeGestionarBiblioteca(bib)) {
+      this.mensajeError.set('No tienes permisos para cambiar el estado de esta biblioteca.');
+      return;
+    }
     const estadoActual = (bib.estado || 'ACTIVO').toUpperCase();
     const nuevoEstado: 'ACTIVO' | 'INACTIVO' = estadoActual === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
@@ -144,5 +215,69 @@ export class BibliotecasAdminPage implements OnInit {
   private limpiarMensajes(): void {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
+  }
+
+  private obtenerRolActual(): string {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return '';
+    }
+
+    const rolDirecto =
+      localStorage.getItem('rol') ||
+      localStorage.getItem('role') ||
+      localStorage.getItem('userRole');
+    if (rolDirecto) {
+      return rolDirecto.trim().toUpperCase().replace(/\s+/g, '_');
+    }
+
+    const clavesSesion = ['usuario', 'user', 'auth', 'session', 'colibro_user'];
+    for (const clave of clavesSesion) {
+      const raw = localStorage.getItem(clave);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const rolObj =
+          parsed['rol'] ??
+          parsed['role'] ??
+          (parsed['usuario'] as Record<string, unknown> | undefined)?.['rol'];
+        if (typeof rolObj === 'string' && rolObj.trim()) {
+          return rolObj.trim().toUpperCase().replace(/\s+/g, '_');
+        }
+      } catch {
+        // Ignorar si no es JSON válido
+      }
+    }
+
+    return '';
+  }
+
+  private obtenerIdsBibliotecasAsignadas(): number[] {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return [];
+    }
+
+    const clavesSesion = ['usuario', 'user', 'auth', 'session', 'colibro_user'];
+    for (const clave of clavesSesion) {
+      const raw = localStorage.getItem(clave);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const usr = (parsed['usuario'] as Record<string, unknown> | undefined) ?? parsed;
+
+        const listaIds = usr['bibliotecasIds'] ?? usr['idBibliotecas'] ?? parsed['bibliotecasIds'];
+        if (Array.isArray(listaIds)) {
+          return listaIds.map(Number).filter((n) => !Number.isNaN(n));
+        }
+
+        const idUnico = usr['idBiblioteca'] ?? usr['bibliotecaId'] ?? parsed['idBiblioteca'];
+        if (idUnico != null && !Number.isNaN(Number(idUnico))) {
+          return [Number(idUnico)];
+        }
+      } catch {
+        // Ignorar si no es JSON válido
+      }
+    }
+
+    return [];
   }
 }

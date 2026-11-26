@@ -1,1 +1,22 @@
-<p>site-header works!</p>
+<header class="site-header">
+  <a routerLink="/" class="brand">Colibro</a>
+
+  <nav class="nav-links">
+    <a routerLink="/bibliotecas" routerLinkActive="active">Bibliotecas</a>
+    <a routerLink="/libros" routerLinkActive="active">Catálogo</a>
+    <a routerLink="/reservas" routerLinkActive="active">Reservas</a>
+
+    @if (puedeGestionarCatalogo()) {
+      <a routerLink="/libros/admin" routerLinkActive="active">Inventario</a>
+      <a routerLink="/libros/catalogos" routerLinkActive="active">Catálogos</a>
+    }
+
+    @if (puedeOperarTransacciones()) {
+      <a routerLink="/ventas" routerLinkActive="active">Ventas</a>
+    }
+
+    @if (puedeAdministrarBibliotecas()) {
+      <a routerLink="/bibliotecas/admin" routerLinkActive="active">Admin. Bibliotecas</a>
+    }
+  </nav>
+</header>

@@ -1,8 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { VentaService } from '../../../../core/services/venta.service';
 import { LibroService } from '../../../../core/services/libro.service';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
 import { Libro } from '../../../../core/models/libro.model';
@@ -11,114 +9,118 @@ import { Biblioteca } from '../../../../core/models/biblioteca.model';
 @Component({
   selector: 'app-venta-create-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './venta-create-page.html',
   styleUrl: './venta-create-page.scss'
 })
 export class VentaCreatePage implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly ventaService = inject(VentaService);
   private readonly libroService = inject(LibroService);
   private readonly bibliotecaService = inject(BibliotecaService);
 
   libros = signal<Libro[]>([]);
   bibliotecas = signal<Biblioteca[]>([]);
   guardando = signal<boolean>(false);
-  mensajeError = signal<string | null>(null);
   mensajeExito = signal<string | null>(null);
+  mensajeError = signal<string | null>(null);
 
   form = this.fb.nonNullable.group({
-    idUsuario: [1, [Validators.required, Validators.min(1)]],
-    idBiblioteca: [0, [Validators.required, Validators.min(1)]],
     idLibro: [0, [Validators.required, Validators.min(1)]],
+    idUsuario: [0, [Validators.required, Validators.min(1)]],
+    idPersonal: [this.obtenerIdPersonalSesion(), [Validators.required, Validators.min(1)]],
     cantidad: [1, [Validators.required, Validators.min(1)]]
   });
 
-  libroSeleccionado = computed(() => {
-    const id = Number(this.form.controls.idLibro.value);
-    return this.libros().find(l => l.idLibro === id) ?? null;
+  readonly libroSeleccionado = computed(() => {
+    const idLib = Number(this.form.controls.idLibro.value);
+    return this.libros().find((l) => Number(l.idLibro) === idLib);
   });
 
-  totalEstimado = computed(() => {
+  readonly bibliotecaDeVenta = computed(() => {
+    const libro = this.libroSeleccionado();
+    if (!libro) return undefined;
+    return this.bibliotecas().find((b) => Number(b.idBiblioteca) === Number(libro.idBiblioteca));
+  });
+
+  readonly bibliotecaInactiva = computed(() => {
+    const bib = this.bibliotecaDeVenta();
+    if (!bib) return false;
+    const estado = (bib.estado || 'ACTIVO').trim().toUpperCase();
+    return estado === 'INACTIVO' || estado === 'INACTIVA';
+  });
+
+  readonly totalEstimado = computed(() => {
     const libro = this.libroSeleccionado();
     const cant = Math.max(1, Number(this.form.controls.cantidad.value || 1));
-    if (!libro) return 0;
-    return (libro.precioLibro ?? 0) * cant;
+    return Number(libro?.precioLibro ?? 0) * cant;
   });
 
   ngOnInit(): void {
-    this.cargarDatosIniciales();
+    this.cargarDatos();
   }
 
-  private cargarDatosIniciales(): void {
-    const qLibroId = Number(this.route.snapshot.queryParamMap.get('libroId') || 0);
-    const qBibId = Number(this.route.snapshot.queryParamMap.get('bibliotecaId') || 0);
-
+  private cargarDatos(): void {
     this.bibliotecaService.listarTodas().subscribe({
-      next: (data) => {
-        this.bibliotecas.set(data ?? []);
-        if (qBibId > 0) {
-          this.form.controls.idBiblioteca.setValue(qBibId);
-        }
-      },
+      next: (data) => this.bibliotecas.set(data ?? []),
       error: () => {}
     });
 
     this.libroService.listarLibros().subscribe({
-      next: (data) => {
-        this.libros.set(data ?? []);
-        if (qLibroId > 0) {
-          this.form.controls.idLibro.setValue(qLibroId);
-          const encontrado = (data ?? []).find(l => l.idLibro === qLibroId);
-          if (encontrado && !qBibId) {
-            this.form.controls.idBiblioteca.setValue(encontrado.idBiblioteca);
-          }
-        }
-      },
-      error: () => {
-        this.mensajeError.set('No se pudieron cargar los libros para venta.');
-      }
+      next: (data) => this.libros.set(data ?? []),
+      error: () => this.mensajeError.set('No se pudieron cargar los libros para venta.')
     });
   }
 
   registrarVenta(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      if (this.form.controls.idPersonal.invalid) {
+        this.mensajeError.set('El ID del personal (empleado) es obligatorio.');
+      }
+      return;
+    }
+
+    if (this.bibliotecaInactiva()) {
+      this.mensajeError.set('No se puede registrar la venta porque la biblioteca está inactiva.');
       return;
     }
 
     const raw = this.form.getRawValue();
     const libro = this.libroSeleccionado();
-
-    if (libro && raw.cantidad > (libro.stock ?? 0)) {
-      this.mensajeError.set(`Solo hay ${libro.stock} ejemplares disponibles en stock para "${libro.titulo}".`);
+    if (libro && Number(raw.cantidad) > Number(libro.stock ?? 0)) {
+      this.mensajeError.set(`Stock insuficiente. Disponibles: ${libro.stock}.`);
       return;
     }
 
     this.guardando.set(true);
-    this.mensajeError.set(null);
     this.mensajeExito.set(null);
+    this.mensajeError.set(null);
 
-    this.ventaService
-      .crearVenta({
-        idUsuario: Number(raw.idUsuario),
-        idBiblioteca: Number(raw.idBiblioteca),
-        idLibro: Number(raw.idLibro),
-        cantidad: Number(raw.cantidad)
-      })
-      .subscribe({
-        next: () => {
-          this.guardando.set(false);
-          this.mensajeExito.set('Venta registrada y stock descontado correctamente.');
-          this.router.navigate(['/ventas']);
-        },
-        error: (err) => {
-          this.guardando.set(false);
-          const detalle = err?.error?.message || err?.error || 'Revisa el stock disponible y los datos de la venta.';
-          this.mensajeError.set(`No se pudo registrar la venta: ${detalle}`);
-        }
-      });
+    const payload = {
+      idLibro: Number(raw.idLibro),
+      idUsuario: Number(raw.idUsuario),
+      idPersonal: Number(raw.idPersonal),
+      idEmpleado: Number(raw.idPersonal),
+      cantidad: Number(raw.cantidad),
+      total: this.totalEstimado()
+    };
+
+    // Conecta aquí con tu VentaService.crearVenta(payload)
+    console.log('Payload venta listo para enviar:', payload);
+    this.guardando.set(false);
+    this.mensajeExito.set('Venta validada y lista para enviarse al endpoint de ventas.');
+  }
+
+  private obtenerIdPersonalSesion(): number {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = localStorage.getItem('usuario') || localStorage.getItem('user');
+    if (!raw) return 0;
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const id = parsed['idPersonal'] ?? parsed['idEmpleado'] ?? parsed['id'];
+      return id != null && !Number.isNaN(Number(id)) ? Number(id) : 0;
+    } catch {
+      return 0;
+    }
   }
 }

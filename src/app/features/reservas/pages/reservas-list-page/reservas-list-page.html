@@ -2,16 +2,15 @@
   <header class="page-header">
     <div>
       <span class="eyebrow">PRÉSTAMOS Y RESERVAS</span>
-      <h1>Reservas</h1>
+      <h1>Gestión de Reservas</h1>
       <p class="subtitle">
-        Consulta las reservas registradas, filtra por estado y gestiona entregas o cancelaciones.
+        Consulta las reservas con su usuario, biblioteca, libro, fecha de expiración y estado actual.
       </p>
     </div>
 
-    <div class="header-actions">
-      <button type="button" class="btn-secondary" (click)="cargarReservas()">Actualizar</button>
-      <a routerLink="/reservas/nueva" class="btn-primary">+ Nueva reserva</a>
-    </div>
+    <a routerLink="/reservas/nueva" class="btn-primary">
+      + Nueva reserva
+    </a>
   </header>
 
   @if (mensajeExito()) {
@@ -29,53 +28,64 @@
       (change)="estadoFiltro.set($any($event.target).value)"
     >
       <option value="">Todos los estados</option>
-      <option value="ACTIVA">ACTIVA</option>
       <option value="PENDIENTE">PENDIENTE</option>
+      <option value="ACTIVA">ACTIVA</option>
       <option value="CONFIRMADA">CONFIRMADA</option>
-      <option value="DEVUELTA">DEVUELTA</option>
       <option value="CANCELADA">CANCELADA</option>
+      <option value="VENCIDA">VENCIDA</option>
     </select>
+
+    @if (estadoFiltro()) {
+      <button type="button" class="btn-secondary" (click)="estadoFiltro.set('')">
+        Limpiar filtro
+      </button>
+    }
+
+    <button type="button" class="btn-secondary" (click)="cargarReservas()">
+      Actualizar
+    </button>
   </div>
 
   @if (cargando()) {
     <div class="state-box">Cargando reservas...</div>
   } @else if (reservasFiltradas().length === 0) {
-    <div class="state-box">No hay reservas que coincidan con el filtro seleccionado.</div>
+    <div class="state-box">
+      <p>No hay reservas registradas con los criterios seleccionados.</p>
+    </div>
   } @else {
     <div class="table-wrapper">
       <table class="data-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Libro</th>
-            <th>Biblioteca</th>
             <th>Usuario</th>
-            <th>Vence</th>
+            <th>Biblioteca</th>
+            <th>Libro</th>
+            <th>Expiración</th>
             <th>Estado</th>
             <th class="col-actions">Acciones</th>
           </tr>
         </thead>
         <tbody>
           @for (res of reservasFiltradas(); track obtenerId(res) ?? $index) {
-            @let estadoActual = obtenerEstado(res);
             <tr>
-              <td>#{{ obtenerId(res) ?? ($index + 1) }}</td>
-              <td class="cell-strong">{{ obtenerLibroLabel(res) }}</td>
+              <td>{{ obtenerId(res) ?? ($index + 1) }}</td>
+              <td class="cell-strong">{{ obtenerUsuarioLabel(res) }}</td>
               <td>{{ obtenerBibliotecaLabel(res) }}</td>
-              <td>{{ obtenerUsuarioLabel(res) }}</td>
+              <td>{{ obtenerLibroLabel(res) }}</td>
               <td>{{ obtenerFechaExpiracion(res) }}</td>
               <td>
                 <span
                   class="badge"
-                  [class.badge-pending]="estadoActual === 'PENDIENTE' || estadoActual === 'ACTIVA'"
-                  [class.badge-confirmed]="estadoActual === 'CONFIRMADA' || estadoActual === 'DEVUELTA'"
-                  [class.badge-cancelled]="estadoActual === 'CANCELADA'"
+                  [class.badge-active]="obtenerEstado(res) === 'ACTIVA' || obtenerEstado(res) === 'CONFIRMADA'"
+                  [class.badge-pending]="obtenerEstado(res) === 'PENDIENTE'"
+                  [class.badge-inactive]="obtenerEstado(res) === 'CANCELADA' || obtenerEstado(res) === 'VENCIDA'"
                 >
-                  {{ estadoActual }}
+                  {{ obtenerEstado(res) }}
                 </span>
               </td>
               <td class="cell-actions">
-                @if (estadoActual === 'PENDIENTE') {
+                @if (esOperadorReservas() && obtenerEstado(res) !== 'CONFIRMADA' && obtenerEstado(res) !== 'CANCELADA') {
                   <button
                     type="button"
                     class="btn-table"
@@ -83,22 +93,16 @@
                   >
                     Confirmar
                   </button>
-                  <button type="button" class="btn-table btn-danger" (click)="cancelar(res)">
-                    Cancelar
-                  </button>
-                } @else if (estadoActual === 'ACTIVA' || estadoActual === 'CONFIRMADA') {
+                }
+
+                @if (obtenerEstado(res) !== 'CANCELADA') {
                   <button
                     type="button"
-                    class="btn-table"
-                    (click)="actualizarEstado(res, 'DEVUELTA')"
+                    class="btn-table btn-warn"
+                    (click)="cancelar(res)"
                   >
-                    Marcar devuelta
-                  </button>
-                  <button type="button" class="btn-table btn-danger" (click)="cancelar(res)">
                     Cancelar
                   </button>
-                } @else {
-                  <span class="muted-cell">Sin acciones</span>
                 }
               </td>
             </tr>

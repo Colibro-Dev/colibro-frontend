@@ -51,8 +51,8 @@
             <h2>{{ bib.nombre }}</h2>
             <span
               class="badge"
-              [class.badge-active]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
-              [class.badge-inactive]="bib.estado === 'INACTIVO'"
+              [class.badge-active]="(bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' || (bib.estado || '').toUpperCase() === 'ACTIVA'"
+              [class.badge-inactive]="(bib.estado || '').toUpperCase() === 'INACTIVO' || (bib.estado || '').toUpperCase() === 'INACTIVA'"
             >
               {{ bib.estado || 'ACTIVO' }}
             </span>

@@ -248,4 +248,63 @@ export class ReservasListPage implements OnInit {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
   }
+
+  readonly rolActual = computed(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    const raw =
+      localStorage.getItem('rol') ||
+      localStorage.getItem('role') ||
+      localStorage.getItem('userRole') ||
+      '';
+    if (raw) return raw.trim().toUpperCase().replace(/\s+/g, '_');
+
+    for (const clave of ['usuario', 'user', 'auth', 'session', 'colibro_user']) {
+      const item = localStorage.getItem(clave);
+      if (!item) continue;
+      try {
+        const obj = JSON.parse(item) as Record<string, unknown>;
+        const rol = obj['rol'] ?? obj['role'] ?? (obj['usuario'] as Record<string, unknown> | undefined)?.['rol'];
+        if (typeof rol === 'string' && rol.trim()) {
+          return rol.trim().toUpperCase().replace(/\s+/g, '_');
+        }
+      } catch {}
+    }
+    return '';
+  });
+
+  readonly idUsuarioActual = computed<number | undefined>(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return undefined;
+    for (const clave of ['usuario', 'user', 'auth', 'session', 'colibro_user']) {
+      const item = localStorage.getItem(clave);
+      if (!item) continue;
+      try {
+        const obj = JSON.parse(item) as Record<string, unknown>;
+        const usr = (obj['usuario'] as Record<string, unknown> | undefined) ?? obj;
+        const id = usr['idUsuario'] ?? usr['id_usuario'] ?? usr['id'];
+        if (id != null && !Number.isNaN(Number(id))) return Number(id);
+      } catch {}
+    }
+    return undefined;
+  });
+
+  readonly esOperadorReservas = computed(() => {
+    const r = this.rolActual();
+    return (
+      r === 'FUNCIONARIO' ||
+      r === 'ADMINISTRADOR_BIBLIOTECA' ||
+      r === 'ADMIN_BIBLIOTECA' ||
+      r === 'SUPER_ADMIN' ||
+      r === 'SUPERADMIN' ||
+      r === 'ADMIN_GENERAL'
+    );
+  });
+
+  readonly reservasVisiblesPorRol = computed(() => {
+    const lista = this.reservas();
+    if (this.esOperadorReservas()) return lista;
+
+    const miId = this.idUsuarioActual();
+    if (miId === undefined) return lista;
+    return lista.filter((r) => this.obtenerIdUsuario(r) === miId);
+  });
 }
