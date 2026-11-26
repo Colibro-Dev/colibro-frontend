@@ -3,7 +3,9 @@
     <div>
       <span class="eyebrow">PRÉSTAMOS Y RESERVAS</span>
       <h1>Reservas</h1>
-      <p class="subtitle">Consulta las reservas registradas, filtra por estado y gestiona entregas o cancelaciones.</p>
+      <p class="subtitle">
+        Consulta las reservas registradas, filtra por estado y gestiona entregas o cancelaciones.
+      </p>
     </div>
 
     <div class="header-actions">
@@ -27,6 +29,7 @@
       (change)="estadoFiltro.set($any($event.target).value)"
     >
       <option value="">Todos los estados</option>
+      <option value="ACTIVA">ACTIVA</option>
       <option value="PENDIENTE">PENDIENTE</option>
       <option value="CONFIRMADA">CONFIRMADA</option>
       <option value="DEVUELTA">DEVUELTA</option>
@@ -47,40 +50,52 @@
             <th>Libro</th>
             <th>Biblioteca</th>
             <th>Usuario</th>
-            <th>Cant.</th>
+            <th>Vence</th>
             <th>Estado</th>
             <th class="col-actions">Acciones</th>
           </tr>
         </thead>
         <tbody>
-          @for (res of reservasFiltradas(); track res.idReserva) {
+          @for (res of reservasFiltradas(); track obtenerId(res) ?? $index) {
+            @let estadoActual = obtenerEstado(res);
             <tr>
-              <td>#{{ res.idReserva }}</td>
-              <td class="cell-strong">{{ res.tituloLibro || ('Libro #' + res.idLibro) }}</td>
-              <td>{{ res.nombreBiblioteca || ('Biblioteca #' + res.idBiblioteca) }}</td>
-              <td>{{ res.nombreUsuario || ('Usuario #' + res.idUsuario) }}</td>
-              <td>{{ res.cantidad }}</td>
+              <td>#{{ obtenerId(res) ?? ($index + 1) }}</td>
+              <td class="cell-strong">{{ obtenerLibroLabel(res) }}</td>
+              <td>{{ obtenerBibliotecaLabel(res) }}</td>
+              <td>{{ obtenerUsuarioLabel(res) }}</td>
+              <td>{{ obtenerFechaExpiracion(res) }}</td>
               <td>
                 <span
                   class="badge"
-                  [class.badge-pending]="(res.estado || 'PENDIENTE') === 'PENDIENTE'"
-                  [class.badge-confirmed]="res.estado === 'CONFIRMADA' || res.estado === 'DEVUELTA'"
-                  [class.badge-cancelled]="res.estado === 'CANCELADA'"
+                  [class.badge-pending]="estadoActual === 'PENDIENTE' || estadoActual === 'ACTIVA'"
+                  [class.badge-confirmed]="estadoActual === 'CONFIRMADA' || estadoActual === 'DEVUELTA'"
+                  [class.badge-cancelled]="estadoActual === 'CANCELADA'"
                 >
-                  {{ res.estado || 'PENDIENTE' }}
+                  {{ estadoActual }}
                 </span>
               </td>
               <td class="cell-actions">
-                @if ((res.estado || 'PENDIENTE') === 'PENDIENTE') {
-                  <button type="button" class="btn-table" (click)="actualizarEstado(res, 'CONFIRMADA')">
+                @if (estadoActual === 'PENDIENTE') {
+                  <button
+                    type="button"
+                    class="btn-table"
+                    (click)="actualizarEstado(res, 'CONFIRMADA')"
+                  >
                     Confirmar
                   </button>
                   <button type="button" class="btn-table btn-danger" (click)="cancelar(res)">
                     Cancelar
                   </button>
-                } @else if (res.estado === 'CONFIRMADA') {
-                  <button type="button" class="btn-table" (click)="actualizarEstado(res, 'DEVUELTA')">
+                } @else if (estadoActual === 'ACTIVA' || estadoActual === 'CONFIRMADA') {
+                  <button
+                    type="button"
+                    class="btn-table"
+                    (click)="actualizarEstado(res, 'DEVUELTA')"
+                  >
                     Marcar devuelta
+                  </button>
+                  <button type="button" class="btn-table btn-danger" (click)="cancelar(res)">
+                    Cancelar
                   </button>
                 } @else {
                   <span class="muted-cell">Sin acciones</span>

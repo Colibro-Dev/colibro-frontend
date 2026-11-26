@@ -13,7 +13,7 @@ import { Biblioteca } from '../../../../core/models/biblioteca.model';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './reserva-create-page.html',
-  styleUrl: './reserva-create-page.scss'
+  styleUrls: ['./reserva-create-page.scss']
 })
 export class ReservaCreatePage implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -29,12 +29,17 @@ export class ReservaCreatePage implements OnInit {
   mensajeError = signal<string | null>(null);
   mensajeExito = signal<string | null>(null);
 
+  readonly fechaDevolucionCalculada = this.calcularFechaHabiles(new Date(), 5);
+
   form = this.fb.nonNullable.group({
     idUsuario: [1, [Validators.required, Validators.min(1)]],
     idBiblioteca: [0, [Validators.required, Validators.min(1)]],
     idLibro: [0, [Validators.required, Validators.min(1)]],
     cantidad: [1, [Validators.required, Validators.min(1)]],
-    fechaDevolucion: ['']
+    fechaDevolucion: [
+      { value: this.fechaDevolucionCalculada, disabled: true },
+      [Validators.required]
+    ]
   });
 
   libroSeleccionado = computed(() => {
@@ -43,7 +48,30 @@ export class ReservaCreatePage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.form.controls.fechaDevolucion.setValue(this.fechaDevolucionCalculada);
     this.cargarDatosIniciales();
+  }
+
+  private calcularFechaHabiles(fechaInicio: Date, diasHabiles: number): string {
+    const cursor = new Date(
+      fechaInicio.getFullYear(),
+      fechaInicio.getMonth(),
+      fechaInicio.getDate()
+    );
+    let sumados = 0;
+
+    while (sumados < diasHabiles) {
+      cursor.setDate(cursor.getDate() + 1);
+      const diaSemana = cursor.getDay();
+      if (diaSemana !== 0 && diaSemana !== 6) {
+        sumados++;
+      }
+    }
+
+    const yyyy = cursor.getFullYear();
+    const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+    const dd = String(cursor.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 
   private cargarDatosIniciales(): void {
@@ -80,6 +108,9 @@ export class ReservaCreatePage implements OnInit {
   enviarReserva(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.mensajeError.set(
+        'Completa todos los campos obligatorios antes de confirmar la reserva.'
+      );
       return;
     }
 
@@ -87,7 +118,9 @@ export class ReservaCreatePage implements OnInit {
     const libro = this.libroSeleccionado();
 
     if (libro && raw.cantidad > (libro.stock ?? 0)) {
-      this.mensajeError.set(`Solo hay ${libro.stock} ejemplares disponibles para "${libro.titulo}".`);
+      this.mensajeError.set(
+        `Solo hay ${libro.stock} ejemplares disponibles para "${libro.titulo}".`
+      );
       return;
     }
 
@@ -101,7 +134,7 @@ export class ReservaCreatePage implements OnInit {
         idBiblioteca: Number(raw.idBiblioteca),
         idLibro: Number(raw.idLibro),
         cantidad: Number(raw.cantidad),
-        fechaDevolucion: raw.fechaDevolucion || undefined
+        fechaDevolucion: raw.fechaDevolucion
       })
       .subscribe({
         next: () => {
@@ -111,7 +144,10 @@ export class ReservaCreatePage implements OnInit {
         },
         error: (err) => {
           this.guardando.set(false);
-          const detalle = err?.error?.message || err?.error || 'Revisa la disponibilidad del libro y los datos ingresados.';
+          const detalle =
+            err?.error?.message ||
+            err?.error ||
+            'Revisa la disponibilidad del libro y los datos ingresados.';
           this.mensajeError.set(`No se pudo crear la reserva: ${detalle}`);
         }
       });
