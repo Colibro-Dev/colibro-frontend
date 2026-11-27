@@ -48,22 +48,31 @@ export class LibrosCatalogoPage implements OnInit {
   mensajeError = signal<string | null>(null);
 
   readonly librosFiltrados = computed(() => {
-    const texto = this.busqueda().trim().toLowerCase();
-    const bibId = this.filtroBiblioteca();
-    const catId = this.filtroCategoria();
-    const clasId = this.filtroClasificacion();
+    const texto = this.normalizarTexto(this.busqueda());
+    const bibId = String(this.filtroBiblioteca() ?? '').trim();
+    const catId = String(this.filtroCategoria() ?? '').trim();
+    const clasId = String(this.filtroClasificacion() ?? '').trim();
 
     return this.libros().filter((libro) => {
-      const titulo = (libro.titulo || '').toLowerCase();
-      const autor = (libro.autor || '').toLowerCase();
-      const isbn = (libro.isbn || '').toLowerCase();
+      const titulo = this.normalizarTexto(libro.titulo);
+      const autor = this.normalizarTexto(libro.autor);
+      const isbn = this.normalizarTexto(libro.isbn);
+      const bibliotecaNombre = this.normalizarTexto(this.obtenerNombreBiblioteca(libro));
+      const categoriaNombre = this.normalizarTexto(this.obtenerNombreCategoria(libro));
+      const clasificacionNombre = this.normalizarTexto(this.obtenerNombreClasificacion(libro));
 
       const coincideTexto =
-        !texto || titulo.includes(texto) || autor.includes(texto) || isbn.includes(texto);
+        !texto ||
+        titulo.includes(texto) ||
+        autor.includes(texto) ||
+        isbn.includes(texto) ||
+        bibliotecaNombre.includes(texto) ||
+        categoriaNombre.includes(texto) ||
+        clasificacionNombre.includes(texto);
 
-      const coincideBib = !bibId || String(libro.idBiblioteca) === bibId;
-      const coincideCat = !catId || String(libro.idCategoria) === catId;
-      const coincideClas = !clasId || String(libro.idClasificacion) === clasId;
+      const coincideBib = !bibId || String(libro.idBiblioteca ?? '') === bibId;
+      const coincideCat = !catId || String(libro.idCategoria ?? '') === catId;
+      const coincideClas = !clasId || String(libro.idClasificacion ?? '') === clasId;
 
       return coincideTexto && coincideBib && coincideCat && coincideClas;
     });
@@ -118,6 +127,21 @@ export class LibrosCatalogoPage implements OnInit {
     });
   }
 
+  corregirMinimoCero(controlName: 'precioLibro' | 'stock'): void {
+    const control = this.form.controls[controlName];
+    const valor = Number(control.value);
+    if (!Number.isNaN(valor) && valor < 0) {
+      control.setValue(0);
+    }
+  }
+
+  limpiarFiltros(): void {
+    this.busqueda.set('');
+    this.filtroBiblioteca.set('');
+    this.filtroCategoria.set('');
+    this.filtroClasificacion.set('');
+  }
+
   abrirAgregar(): void {
     if (!this.puedeGestionarLibros()) return;
     this.limpiarMensajes();
@@ -144,6 +168,33 @@ export class LibrosCatalogoPage implements OnInit {
     this.mostrarModal.set(true);
   }
 
+  obtenerNombreBiblioteca(libro: Libro): string {
+    if (libro.nombreBiblioteca?.trim()) {
+      return libro.nombreBiblioteca.trim();
+    }
+    const id = Number(libro.idBiblioteca);
+    const encontrada = this.bibliotecas().find((b) => Number(b.idBiblioteca) === id);
+    return encontrada?.nombre || (id ? `Biblioteca #${id}` : 'Sin biblioteca');
+  }
+
+  obtenerNombreCategoria(libro: Libro): string {
+    if (libro.nombreCategoria?.trim()) {
+      return libro.nombreCategoria.trim();
+    }
+    const id = Number(libro.idCategoria);
+    const encontrada = this.categorias().find((c) => Number(this.idDeCategoria(c)) === id);
+    return encontrada?.nombre || (id ? `Categoría #${id}` : 'Sin categoría');
+  }
+
+  obtenerNombreClasificacion(libro: Libro): string {
+    if (libro.nombreClasificacion?.trim()) {
+      return libro.nombreClasificacion.trim();
+    }
+    const id = Number(libro.idClasificacion);
+    const encontrada = this.clasificaciones().find((cl) => Number(this.idDeClasificacion(cl)) === id);
+    return encontrada?.nombre || (id ? `Clasificación #${id}` : 'Sin clasificación');
+  }
+
   abrirEditar(libro: Libro): void {
     if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
     this.limpiarMensajes();
@@ -154,8 +205,8 @@ export class LibrosCatalogoPage implements OnInit {
       autor: libro.autor ?? '',
       isbn: libro.isbn ?? '',
       anioPublicacion: Number(libro.anioPublicacion ?? new Date().getFullYear()),
-      precioLibro: Number(libro.precioLibro ?? 0),
-      stock: Number(libro.stock ?? 0),
+      precioLibro: Math.max(0, Number(libro.precioLibro ?? 0)),
+      stock: Math.max(0, Number(libro.stock ?? 0)),
       estado: (libro.estado || 'DISPONIBLE').toUpperCase(),
       idBiblioteca: Number(libro.idBiblioteca ?? 0),
       idCategoria: Number(libro.idCategoria ?? 0),
@@ -188,8 +239,8 @@ export class LibrosCatalogoPage implements OnInit {
       autor: raw.autor.trim() || undefined,
       isbn: raw.isbn.trim(),
       anioPublicacion: Number(raw.anioPublicacion),
-      precioLibro: Number(raw.precioLibro),
-      stock: Number(raw.stock),
+      precioLibro: Math.max(0, Number(raw.precioLibro ?? 0)),
+      stock: Math.max(0, Number(raw.stock ?? 0)),
       estado: raw.estado,
       idBiblioteca: Number(raw.idBiblioteca),
       idCategoria: Number(raw.idCategoria),
@@ -263,6 +314,14 @@ export class LibrosCatalogoPage implements OnInit {
 
   idDeClasificacion(item?: CatalogoItem): number | undefined {
     return item?.id ?? item?.idClasificacion;
+  }
+
+  private normalizarTexto(valor?: string | number | null): string {
+    return String(valor ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
   }
 
   private mostrarExito(msg: string): void {

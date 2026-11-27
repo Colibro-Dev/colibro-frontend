@@ -53,14 +53,31 @@
         <input id="anioPublicacion" type="number" formControlName="anioPublicacion" />
       </div>
 
-      <div class="field">
+<div class="field">
         <label for="precioLibro">Precio *</label>
-        <input id="precioLibro" type="number" formControlName="precioLibro" />
+        <input
+          id="precioLibro"
+          type="number"
+          min="0"
+          step="1"
+          formControlName="precioLibro"
+          (change)="corregirMinimoCero('precioLibro')"
+        />
+        @if (form.controls.precioLibro.touched && form.controls.precioLibro.invalid) {
+          <span class="field-error">El precio no puede ser negativo.</span>
+        }
       </div>
 
       <div class="field">
         <label for="stock">Stock *</label>
-        <input id="stock" type="number" formControlName="stock" />
+        <input
+          id="stock"
+          type="number"
+          min="0"
+          step="1"
+          formControlName="stock"
+          (change)="corregirMinimoCero('stock')"
+        />
       </div>
 
       <div class="field">
@@ -119,9 +136,10 @@
   <div class="filters-bar">
     <input
       type="search"
-      placeholder="Buscar por título, autor o ISBN..."
+      placeholder="Buscar por título, autor, ISBN, biblioteca, categoría o clasificación..."
       [value]="busqueda()"
       (input)="busqueda.set($any($event.target).value)"
+      (change)="busqueda.set($any($event.target).value)"
     />
 
     <select [value]="filtroBiblioteca()" (change)="filtroBiblioteca.set($any($event.target).value)">
@@ -144,6 +162,10 @@
         <option [value]="idDeClasificacion(clas)">{{ clas.nombre }}</option>
       }
     </select>
+
+    @if (busqueda() || filtroBiblioteca() || filtroCategoria() || filtroClasificacion()) {
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
+    }
   </div>
 
   @if (cargando()) {
@@ -163,18 +185,12 @@
             <p><strong>Autor:</strong> {{ libro.autor }}</p>
           }
           <p><strong>ISBN:</strong> {{ libro.isbn }}</p>
+          <p><strong>Biblioteca:</strong> {{ obtenerNombreBiblioteca(libro) }}</p>
+          <p><strong>Categoría:</strong> {{ obtenerNombreCategoria(libro) }}</p>
+          <p><strong>Clasificación:</strong> {{ obtenerNombreClasificacion(libro) }}</p>
           <p><strong>Año:</strong> {{ libro.anioPublicacion }}</p>
           <p><strong>Precio:</strong> {{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
           <p><strong>Stock:</strong> {{ libro.stock }}</p>
-          @if (libro.nombreBiblioteca) {
-            <p><strong>Biblioteca:</strong> {{ libro.nombreBiblioteca }}</p>
-          }
-          @if (libro.nombreCategoria) {
-            <p><strong>Categoría:</strong> {{ libro.nombreCategoria }}</p>
-          }
-          @if (libro.nombreClasificacion) {
-            <p><strong>Clasificación:</strong> {{ libro.nombreClasificacion }}</p>
-          }
 
           <div class="card-footer">
             <a [routerLink]="['/libros', libro.idLibro]" class="link-detail">Ver detalle →</a>
