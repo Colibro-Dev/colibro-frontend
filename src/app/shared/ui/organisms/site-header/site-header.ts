@@ -1,6 +1,8 @@
 import { Component, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { obtenerPermisosPorRol } from '../../../../core/auth/role-permissions';
+
 
 @Component({
   selector: 'app-site-header',
@@ -10,6 +12,18 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   styleUrl: './site-header.scss'
 })
 export class SiteHeader {
+
+  private readonly tickSesion = signal(0);
+
+readonly permisos = computed(() => {
+  this.tickSesion();
+  return obtenerPermisosPorRol();
+});
+
+refrescarPermisos(): void {
+  this.tickSesion.update((n) => n + 1);
+}
+
   readonly rol = signal<string>(this.leerRol());
 
   readonly esAdminGeneral = computed(() =>
