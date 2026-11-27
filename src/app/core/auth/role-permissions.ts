@@ -6,7 +6,10 @@ export type RolColibro =
   | 'USUARIO'
   | '';
 
+export type IdRolColibro = 1 | 2 | 3 | 4 | 0;
+
 export interface PermisosSistema {
+  idRol: IdRolColibro;
   rol: RolColibro;
   esAdminGeneral: boolean;
   esAdminBiblioteca: boolean;
@@ -35,9 +38,31 @@ export interface PermisosSistema {
   puedeGestionarUsuariosYRoles: boolean;
 }
 
-export function normalizarRolColibro(rawRol?: string | null): RolColibro {
-  if (!rawRol) return '';
-  const limpio = rawRol.trim().toUpperCase().replace(/\s+/g, '_').replace(/^ROLE_/, '');
+export function rolDesdeId(idRol?: number | string | null): RolColibro {
+  const num = Number(idRol);
+  if (num === 1) return 'ADMINISTRADOR_GENERAL';
+  if (num === 2) return 'ADMINISTRADOR_BIBLIOTECA';
+  if (num === 3) return 'FUNCIONARIO';
+  if (num === 4) return 'USUARIO';
+  return '';
+}
+
+export function idDesdeRol(rol?: string | null): IdRolColibro {
+  const normalizado = normalizarRolColibro(rol);
+  if (normalizado === 'ADMINISTRADOR_GENERAL' || normalizado === 'SUPER_ADMIN') return 1;
+  if (normalizado === 'ADMINISTRADOR_BIBLIOTECA') return 2;
+  if (normalizado === 'FUNCIONARIO') return 3;
+  if (normalizado === 'USUARIO') return 4;
+  return 0;
+}
+
+export function normalizarRolColibro(rawRol?: string | number | null): RolColibro {
+  if (rawRol === null || rawRol === undefined || rawRol === '') return '';
+  if (typeof rawRol === 'number' || /^\d+$/.test(String(rawRol).trim())) {
+    return rolDesdeId(Number(rawRol));
+  }
+
+  const limpio = String(rawRol).trim().toUpperCase().replace(/\s+/g, '_').replace(/^ROLE_/, '');
 
   if (limpio === 'SUPERADMIN') return 'SUPER_ADMIN';
   if (
@@ -56,6 +81,13 @@ export function normalizarRolColibro(rawRol?: string | null): RolColibro {
 export function leerRolDesdeStorage(): RolColibro {
   if (typeof window === 'undefined' || !window.localStorage) return '';
 
+  const idDirecto =
+    localStorage.getItem('id_rol') ||
+    localStorage.getItem('idRol') ||
+    localStorage.getItem('rolId');
+  const rolPorIdDirecto = rolDesdeId(idDirecto);
+  if (rolPorIdDirecto) return rolPorIdDirecto;
+
   const directo =
     localStorage.getItem('rol') ||
     localStorage.getItem('role') ||
@@ -69,13 +101,25 @@ export function leerRolDesdeStorage(): RolColibro {
     if (!raw) continue;
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const usrObj = parsed['usuario'] as Record<string, unknown> | undefined;
+
+      const idCandidato =
+        parsed['id_rol'] ??
+        parsed['idRol'] ??
+        parsed['rolId'] ??
+        usrObj?.['id_rol'] ??
+        usrObj?.['idRol'] ??
+        usrObj?.['rolId'];
+      const rolPorId = rolDesdeId(idCandidato as string | number | null | undefined);
+      if (rolPorId) return rolPorId;
+
       const candidato =
         parsed['rol'] ??
         parsed['role'] ??
         parsed['roleName'] ??
-        (parsed['usuario'] as Record<string, unknown> | undefined)?.['rol'] ??
-        (parsed['usuario'] as Record<string, unknown> | undefined)?.['roleName'];
-      if (typeof candidato === 'string') {
+        usrObj?.['rol'] ??
+        usrObj?.['roleName'];
+      if (typeof candidato === 'string' || typeof candidato === 'number') {
         const rolParsed = normalizarRolColibro(candidato);
         if (rolParsed) return rolParsed;
       }
@@ -87,17 +131,19 @@ export function leerRolDesdeStorage(): RolColibro {
   return '';
 }
 
-export function obtenerPermisosPorRol(rawRol?: string | null): PermisosSistema {
+export function obtenerPermisosPorRol(rawRol?: string | number | null): PermisosSistema {
   const rol = rawRol !== undefined ? normalizarRolColibro(rawRol) : leerRolDesdeStorage();
+  const idRol = idDesdeRol(rol);
 
-  const esAdminGeneral = rol === 'ADMINISTRADOR_GENERAL' || rol === 'SUPER_ADMIN';
-  const esAdminBiblioteca = rol === 'ADMINISTRADOR_BIBLIOTECA';
-  const esFuncionario = rol === 'FUNCIONARIO';
-  const esUsuario = rol === 'USUARIO';
+  const esAdminGeneral = idRol === 1 || rol === 'ADMINISTRADOR_GENERAL' || rol === 'SUPER_ADMIN';
+  const esAdminBiblioteca = idRol === 2 || rol === 'ADMINISTRADOR_BIBLIOTECA';
+  const esFuncionario = idRol === 3 || rol === 'FUNCIONARIO';
+  const esUsuario = idRol === 4 || rol === 'USUARIO' || (!esAdminGeneral && !esAdminBiblioteca && !esFuncionario);
 
   if (esAdminGeneral) {
     return {
-      rol,
+      idRol: 1,
+      rol: rol || 'ADMINISTRADOR_GENERAL',
       esAdminGeneral: true,
       esAdminBiblioteca: false,
       esFuncionario: false,
@@ -118,12 +164,37 @@ export function obtenerPermisosPorRol(rawRol?: string | null): PermisosSistema {
     };
   }
 
+  if (esUsuario) {
+    return {
+      idRol: 4,
+      rol: rol || 'USUARIO',
+      esAdminGeneral: false,
+      esAdminBiblioteca: false,
+      esFuncionario: false,
+      esUsuario: true,
+      puedeVerBibliotecasInactivas: false,
+      puedeCrearBiblioteca: false,
+      puedeEditarBiblioteca: false,
+      puedeCambiarEstadoBiblioteca: false,
+      puedeEliminarBiblioteca: false,
+      puedeGestionarLibros: false,
+      puedeAjustarInventario: false,
+      puedeEliminarLibroDefinitivamente: false,
+      puedeGestionarTodasLasReservas: false,
+      puedeGestionarVentas: false,
+      puedeVerHistorialVentas: false,
+      puedeVerPanelAdministracion: false,
+      puedeGestionarUsuariosYRoles: false
+    };
+  }
+
   return {
+    idRol: esAdminBiblioteca ? 2 : 3,
     rol,
     esAdminGeneral: false,
     esAdminBiblioteca,
     esFuncionario,
-    esUsuario,
+    esUsuario: false,
     puedeVerBibliotecasInactivas: esAdminBiblioteca || esFuncionario,
     puedeCrearBiblioteca: false,
     puedeEditarBiblioteca: esAdminBiblioteca,

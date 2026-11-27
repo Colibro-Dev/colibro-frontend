@@ -27,10 +27,14 @@ export class CatalogosAdminPage implements OnInit {
 
   readonly permisos = computed(() => obtenerPermisosPorRol());
 
+  // Solo ADMINISTRADOR_GENERAL (id_rol = 1) puede gestionar categorías y clasificaciones; USUARIO (4) solo consulta
   readonly puedeGestionarCatalogos = computed(() => {
     const p = this.permisos();
+    if (p.esUsuario || p.idRol === 4) return false;
+    if (p.idRol === 1 || p.esAdminGeneral) return true;
+
     const rolNormalizado = String(p.rol ?? '').trim().toUpperCase().replace(/\s+/g, '_');
-    return Boolean(p.esAdminGeneral) || rolNormalizado === 'ADMINISTRADOR_GENERAL';
+    return rolNormalizado === 'ADMINISTRADOR_GENERAL' || rolNormalizado === 'SUPER_ADMIN';
   });
 
   categorias = signal<CatalogoItem[]>([]);

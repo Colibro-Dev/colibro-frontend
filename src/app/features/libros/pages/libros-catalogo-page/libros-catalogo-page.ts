@@ -27,6 +27,11 @@ export class LibrosCatalogoPage implements OnInit {
 
   readonly permisos = computed(() => obtenerPermisosPorRol());
 
+  readonly idRolActual = computed(() => {
+    const p = this.permisos() as unknown as Record<string, unknown>;
+    return Number(p['idRol'] ?? p['id_rol'] ?? p['rolId'] ?? 0);
+  });
+
   readonly rolNormalizado = computed(() =>
     String(this.permisos().rol ?? '')
       .trim()
@@ -34,24 +39,34 @@ export class LibrosCatalogoPage implements OnInit {
       .replace(/[\s-]+/g, '_')
   );
 
-  readonly puedeGestionarLibros = computed(() => {
-    const p = this.permisos();
-    return p.esAdminGeneral || p.puedeGestionarLibros;
+  // 4 = USUARIO (solo consulta)
+  readonly esUsuarioGeneral = computed(() => {
+    if (this.idRolActual() === 4) return true;
+    const rol = this.rolNormalizado();
+    return rol === 'USUARIO' || rol === 'USUARIO_GENERAL' || rol === 'CLIENTE' || rol === 'ROLE_USUARIO';
   });
 
-  // Solo FUNCIONARIO y ADMIN_BIBLIOTECA pueden sumar stock (nunca ADMIN_GENERAL / SUPER_ADMIN)
-readonly puedeAgregarStock = computed(() => {
+  // 1 = ADMINISTRADOR_GENERAL (puede agregar/editar/eliminar libros, NO +1 Stock)
+  readonly puedeGestionarLibros = computed(() => {
+    if (this.esUsuarioGeneral()) return false;
     const p = this.permisos();
-    if (p.esAdminGeneral) return false;
+    return Boolean(p.esAdminGeneral || p.puedeGestionarLibros);
+  });
+
+  // Solo 2 = ADMINISTRADOR_BIBLIOTECA y 3 = FUNCIONARIO pueden sumar stock
+  readonly puedeAgregarStock = computed(() => {
+    if (this.esUsuarioGeneral()) return false;
+    const idRol = this.idRolActual();
+    if (idRol === 1) return false;
+    if (idRol === 2 || idRol === 3) return true;
 
     const rol = this.rolNormalizado();
     return (
-      rol === 'FUNCIONARIO' ||
-      rol === 'ROLE_FUNCIONARIO' ||
-      rol === 'ADMIN_BIBLIOTECA' ||
       rol === 'ADMINISTRADOR_BIBLIOTECA' ||
+      rol === 'ADMIN_BIBLIOTECA' ||
       rol === 'ROLE_ADMIN_BIBLIOTECA' ||
-      rol === 'ROLE_ADMINISTRADOR_BIBLIOTECA'
+      rol === 'FUNCIONARIO' ||
+      rol === 'ROLE_FUNCIONARIO'
     );
   });
 

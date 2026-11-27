@@ -48,10 +48,21 @@ export class LibroDetailPage implements OnInit {
 
   readonly permisos = computed(() => obtenerPermisosPorRol());
 
+  // Solo id_rol = 1 (ADMINISTRADOR_GENERAL) consulta reservas y compras en modal
   readonly esSuperAdmin = computed(() => {
-    const p = this.permisos();
-    const rol = String(p.rol ?? '').trim().toUpperCase().replace(/\s+/g, '_');
-    return rol === 'SUPER_ADMIN' || rol === 'SUPERADMIN' || rol === 'ROLE_SUPER_ADMIN';
+    const p = this.permisos() as unknown as Record<string, unknown>;
+    const idRol = Number(p['idRol'] ?? p['id_rol'] ?? p['rolId'] ?? 0);
+    if (idRol === 1) return true;
+    if (idRol === 4) return false;
+
+    const rol = String(p['rol'] ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    return (
+      rol === 'ADMINISTRADOR_GENERAL' ||
+      rol === 'ADMIN_GENERAL' ||
+      rol === 'SUPER_ADMIN' ||
+      rol === 'SUPERADMIN' ||
+      rol === 'ROLE_SUPER_ADMIN'
+    );
   });
 
   ngOnInit(): void {

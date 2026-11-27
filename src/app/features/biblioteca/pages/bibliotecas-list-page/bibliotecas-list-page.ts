@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
 import { Biblioteca } from '../../../../core/models/biblioteca.model';
+import { obtenerPermisosPorRol } from '../../../../core/auth/role-permissions';
 import { ModalDialogComponent } from '../../../../shared/ui/molecules/modal-dialog/modal-dialog';
 
 type TipoAlerta = 'success' | 'error' | 'deleted';
@@ -35,9 +36,21 @@ export class BibliotecasListPage implements OnInit {
   mensajeError = signal<string | null>(null);
   tipoAlerta = signal<TipoAlerta>('success');
 
-  readonly rolActual = computed(() => this.obtenerRolActual());
+  readonly permisos = computed(() => obtenerPermisosPorRol());
 
+  readonly rolActual = computed(() => {
+    const p = this.permisos();
+    if (p.idRol === 1) return 'ADMINISTRADOR_GENERAL';
+    if (p.idRol === 4) return 'USUARIO';
+    return p.rol || this.obtenerRolActual();
+  });
+
+  // Solo ADMINISTRADOR_GENERAL (id_rol = 1) puede crear, editar o cambiar estado de bibliotecas
   readonly esAdminGeneral = computed(() => {
+    const p = this.permisos();
+    if (p.esUsuario || p.idRol === 4) return false;
+    if (p.idRol === 1 || p.esAdminGeneral) return true;
+
     const rol = this.rolActual();
     return (
       rol === 'SUPER_ADMIN' ||
