@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { VentaService } from '../../../../core/services/venta.service';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
 import { LibroService } from '../../../../core/services/libro.service';
 import { Biblioteca } from '../../../../core/models/biblioteca.model';
@@ -34,6 +35,7 @@ export interface VentaItem {
   styleUrl: './ventas-list-page.scss'
 })
 export class VentasListPage implements OnInit {
+  private readonly ventaService = inject(VentaService);
   private readonly bibliotecaService = inject(BibliotecaService);
   private readonly libroService = inject(LibroService);
 
@@ -79,9 +81,16 @@ export class VentasListPage implements OnInit {
 
   cargarVentas(): void {
     this.cargando.set(true);
-    // Conecta aquí con tu VentaService.listarVentas()
-    this.ventas.set([]);
-    this.cargando.set(false);
+    this.ventaService.listarVentas().subscribe({
+      next: (data) => {
+        this.ventas.set((data ?? []) as unknown as VentaItem[]);
+        this.cargando.set(false);
+      },
+      error: () => {
+        this.ventas.set([]);
+        this.cargando.set(false);
+      }
+    });
   }
 
   limpiarFiltros(): void {

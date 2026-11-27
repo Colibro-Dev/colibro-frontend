@@ -3,12 +3,20 @@
     <div>
       <span class="eyebrow">COMUNIDAD Y LECTORES</span>
       <h1>Usuarios</h1>
-      <p class="subtitle">Registra nuevos usuarios y consulta el directorio de lectores registrados.</p>
+      <p class="subtitle">
+        @if (esFuncionario()) {
+          Consulta usuarios y revisa sus reservas y compras en <strong>{{ nombreBibliotecaFuncionario() }}</strong>.
+        } @else {
+          Registra nuevos usuarios y consulta el directorio de lectores registrados.
+        }
+      </p>
     </div>
 
     <div class="header-actions">
       <button type="button" class="btn-secondary" (click)="cargarUsuarios()">Actualizar</button>
-      <button type="button" class="btn-primary" (click)="abrirFormulario()">+ Nuevo usuario</button>
+      @if (!esFuncionario()) {
+        <button type="button" class="btn-primary" (click)="abrirFormulario()">+ Nuevo usuario</button>
+      }
     </div>
   </header>
 
@@ -20,7 +28,7 @@
     <div class="alert alert-error">{{ mensajeError() }}</div>
   }
 
-  @if (mostrarFormulario()) {
+  @if (!esFuncionario() && mostrarFormulario()) {
     <article class="form-card">
       <h2>Registrar usuario</h2>
 
@@ -68,7 +76,7 @@
     <input
       type="search"
       class="input-search"
-      placeholder="Buscar por nombre, correo o rol..."
+      placeholder="Buscar por cédula, nombre, correo o rol..."
       [value]="busqueda()"
       (input)="busqueda.set($any($event.target).value)"
     />
@@ -84,17 +92,22 @@
         <thead>
           <tr>
             <th>ID</th>
+            <th>Cédula</th>
             <th>Nombre</th>
             <th>Correo</th>
             <th>Teléfono</th>
             <th>Rol</th>
             <th>Estado</th>
+            @if (esFuncionario()) {
+              <th>Movimientos ({{ nombreBibliotecaFuncionario() }})</th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (u of usuariosFiltrados(); track u.idUsuario ?? u.correo) {
             <tr>
               <td>#{{ u.idUsuario }}</td>
+              <td>{{ obtenerCedulaUsuario(u) }}</td>
               <td class="cell-strong">{{ u.nombre }}</td>
               <td>{{ u.correo }}</td>
               <td>{{ u.telefono || '—' }}</td>
@@ -108,10 +121,79 @@
                   {{ u.estado || 'ACTIVO' }}
                 </span>
               </td>
+              @if (esFuncionario()) {
+                <td>
+                  <button type="button" class="btn-secondary" (click)="abrirMovimientosUsuario(u)">
+                    Ver reservas y compras
+                  </button>
+                </td>
+              }
             </tr>
           }
         </tbody>
       </table>
     </div>
   }
+
+  <app-modal-dialog
+    [open]="esFuncionario() && usuarioSeleccionado() != null"
+    [title]="
+      'Movimientos de ' +
+      (usuarioSeleccionado()?.nombre || 'Usuario') +
+      ' · ' +
+      nombreBibliotecaFuncionario()
+    "
+    (closed)="cerrarMovimientosUsuario()"
+  >
+    @if (cargandoMovimientos()) {
+      <p>Cargando movimientos...</p>
+    } @else if (usuarioSeleccionado(); as usr) {
+      <div class="movimientos-modal">
+        <p class="subtitle">
+          Mostrando únicamente registros en <strong>{{ nombreBibliotecaFuncionario() }}</strong> para
+          <strong>{{ usr.nombre }}</strong> (Cédula: {{ obtenerCedulaUsuario(usr) }}).
+        </p>
+
+        <h3>Reservas en esta biblioteca ({{ reservasUsuarioBiblioteca().length }})</h3>
+        @if (reservasUsuarioBiblioteca().length === 0) {
+          <p>No tiene reservas registradas en esta biblioteca.</p>
+        } @else {
+          <ul>
+            @for (r of reservasUsuarioBiblioteca(); track r.id) {
+              <li>
+                <strong>{{ r.libro }}</strong>
+                @if (r.estado) {
+                  <span> · Estado: {{ r.estado }}</span>
+                }
+                @if (r.fecha) {
+                  <span> · Fecha: {{ r.fecha }}</span>
+                }
+                <span> · Cantidad: {{ r.cantidad }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        <h3>Compras en esta biblioteca ({{ comprasUsuarioBiblioteca().length }})</h3>
+        @if (comprasUsuarioBiblioteca().length === 0) {
+          <p>No tiene compras registradas en esta biblioteca.</p>
+        } @else {
+          <ul>
+            @for (c of comprasUsuarioBiblioteca(); track c.id) {
+              <li>
+                <strong>{{ c.libro }}</strong>
+                <span> · Cantidad: {{ c.cantidad }}</span>
+                @if (c.total != null) {
+                  <span> · Total: {{ c.total | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+                }
+                @if (c.fecha) {
+                  <span> · Fecha: {{ c.fecha }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </app-modal-dialog>
 </section>

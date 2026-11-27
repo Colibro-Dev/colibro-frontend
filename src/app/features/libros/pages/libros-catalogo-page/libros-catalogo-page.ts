@@ -46,14 +46,25 @@ export class LibrosCatalogoPage implements OnInit {
     return rol === 'USUARIO' || rol === 'USUARIO_GENERAL' || rol === 'CLIENTE' || rol === 'ROLE_USUARIO';
   });
 
-  // 1 = ADMINISTRADOR_GENERAL (puede agregar/editar/eliminar libros, NO +1 Stock)
+  // 1 = ADMINISTRADOR_GENERAL, 2 = ADMINISTRADOR_BIBLIOTECA, 3 = FUNCIONARIO pueden agregar/editar/eliminar libros
   readonly puedeGestionarLibros = computed(() => {
     if (this.esUsuarioGeneral()) return false;
+    const idRol = this.idRolActual();
+    if (idRol === 1 || idRol === 2 || idRol === 3) return true;
+
     const p = this.permisos();
-    return Boolean(p.esAdminGeneral || p.puedeGestionarLibros);
+    const rol = this.rolNormalizado();
+    return (
+      Boolean(p.esAdminGeneral || p.puedeGestionarLibros) ||
+      rol === 'ADMINISTRADOR_GENERAL' ||
+      rol === 'SUPER_ADMIN' ||
+      rol === 'ADMINISTRADOR_BIBLIOTECA' ||
+      rol === 'ADMIN_BIBLIOTECA' ||
+      rol === 'FUNCIONARIO'
+    );
   });
 
-  // Solo 2 = ADMINISTRADOR_BIBLIOTECA y 3 = FUNCIONARIO pueden sumar stock
+  // 2 = ADMINISTRADOR_BIBLIOTECA y 3 = FUNCIONARIO pueden sumar +1 Stock
   readonly puedeAgregarStock = computed(() => {
     if (this.esUsuarioGeneral()) return false;
     const idRol = this.idRolActual();

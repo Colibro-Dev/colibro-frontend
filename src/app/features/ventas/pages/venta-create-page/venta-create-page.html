@@ -31,9 +31,35 @@
       </select>
     </div>
 
+    @if (esFuncionario()) {
+      <div class="field">
+        <label for="buscarCedulaVenta">Buscar usuario general por cédula</label>
+        <input
+          id="buscarCedulaVenta"
+          type="search"
+          placeholder="Escribe la cédula o nombre del comprador..."
+          [value]="busquedaCedula()"
+          (input)="busquedaCedula.set($any($event.target).value)"
+        />
+
+        <select
+          aria-label="Seleccionar usuario comprador"
+          [value]="form.controls.idUsuario.value || ''"
+          (change)="seleccionarUsuarioPorCedula(+$any($event.target).value)"
+        >
+          <option value="">Selecciona un usuario general</option>
+          @for (usr of usuariosGeneralesFiltrados(); track usr.idUsuario ?? usr.correo) {
+            <option [value]="usr.idUsuario">
+              {{ obtenerCedulaUsuario(usr) }} — {{ usr.nombre }} (ID: {{ usr.idUsuario }})
+            </option>
+          }
+        </select>
+      </div>
+    }
+
     <div class="field">
       <label for="idUsuario">ID Usuario (comprador) *</label>
-      <input id="idUsuario" type="number" min="1" formControlName="idUsuario" />
+      <input id="idUsuario" type="number" min="1" formControlName="idUsuario" [readonly]="esFuncionario()" />
       @if (form.controls.idUsuario.touched && form.controls.idUsuario.invalid) {
         <span class="field-error">Ingresa el ID del usuario comprador.</span>
       }
