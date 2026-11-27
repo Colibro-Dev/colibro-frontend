@@ -26,9 +26,33 @@ export class LibrosCatalogoPage implements OnInit {
   private readonly catalogoService = inject(CatalogoService);
 
   readonly permisos = computed(() => obtenerPermisosPorRol());
+
+  readonly rolNormalizado = computed(() =>
+    String(this.permisos().rol ?? '')
+      .trim()
+      .toUpperCase()
+      .replace(/[\s-]+/g, '_')
+  );
+
   readonly puedeGestionarLibros = computed(() => {
     const p = this.permisos();
     return p.esAdminGeneral || p.puedeGestionarLibros;
+  });
+
+  // Solo FUNCIONARIO y ADMIN_BIBLIOTECA pueden sumar stock (nunca ADMIN_GENERAL / SUPER_ADMIN)
+readonly puedeAgregarStock = computed(() => {
+    const p = this.permisos();
+    if (p.esAdminGeneral) return false;
+
+    const rol = this.rolNormalizado();
+    return (
+      rol === 'FUNCIONARIO' ||
+      rol === 'ROLE_FUNCIONARIO' ||
+      rol === 'ADMIN_BIBLIOTECA' ||
+      rol === 'ADMINISTRADOR_BIBLIOTECA' ||
+      rol === 'ROLE_ADMIN_BIBLIOTECA' ||
+      rol === 'ROLE_ADMINISTRADOR_BIBLIOTECA'
+    );
   });
 
   libros = signal<Libro[]>([]);
@@ -301,6 +325,12 @@ export class LibrosCatalogoPage implements OnInit {
     return encontrada?.nombre || (id ? `Clasificación #${id}` : 'Sin clasificación');
   }
 
+  formatearEstado(estado?: string | null): string {
+    const limpio = String(estado || 'DISPONIBLE').trim().toUpperCase();
+    if (!limpio) return 'Disponible';
+    return limpio.charAt(0) + limpio.slice(1).toLowerCase();
+  }
+
   abrirEditar(libro: Libro): void {
     if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
     this.limpiarMensajes();
@@ -379,7 +409,7 @@ export class LibrosCatalogoPage implements OnInit {
   }
 
   sumarStock(libro: Libro): void {
-    if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
+    if (!this.puedeAgregarStock() || libro.idLibro == null) return;
     const id = Number(libro.idLibro);
     this.limpiarMensajes();
 

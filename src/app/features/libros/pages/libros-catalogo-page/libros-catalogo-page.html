@@ -6,7 +6,7 @@
         @if (nombreBibliotecaActiva()) {
           Consultando librería: <strong>{{ nombreBibliotecaActiva() }}</strong>.
         } @else {
-          Consulta, filtra y administra los libros registrados en el sistema.
+          Busca por título, autor o ISBN y filtra por biblioteca, categoría o clasificación.
         }
       </p>
     </div>
@@ -170,7 +170,7 @@
   <div class="filters-bar">
     <input
       type="search"
-      placeholder="Buscar por título, autor, ISBN, biblioteca, categoría o clasificación..."
+      placeholder="Buscar por título, autor o ISBN..."
       [value]="busqueda()"
       (input)="busqueda.set($any($event.target).value)"
       (change)="busqueda.set($any($event.target).value)"
@@ -181,7 +181,7 @@
       (change)="onFiltroBibliotecaChange($any($event.target).value)"
     >
       <option value="">
-        {{ nombreBibliotecaActiva() ? '' + nombreBibliotecaActiva() : 'Todas las bibliotecas' }}
+        {{ nombreBibliotecaActiva() ? 'Librería actual: ' + nombreBibliotecaActiva() : 'Todas las bibliotecas' }}
       </option>
       @for (bib of bibliotecas(); track idDeBiblioteca(bib) || bib.nombre) {
         <option [value]="idDeBiblioteca(bib)">{{ bib.nombre }}</option>
@@ -216,7 +216,7 @@
   @if (nombreBibliotecaActiva()) {
     <div class="active-filter-banner">
       <span>Consultando librería: <strong>{{ nombreBibliotecaActiva() }}</strong></span>
-      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Mostrar todo el catalogo</button>
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Mostrar todas</button>
     </div>
   }
 
@@ -229,31 +229,38 @@
       @for (libro of librosFiltrados(); track libro.idLibro ?? libro.isbn) {
         <article class="libro-card">
           <div class="card-top">
-            <h2>{{ libro.titulo }}</h2>
-            <span class="badge">{{ libro.estado || 'DISPONIBLE' }}</span>
+            <span class="tag-clasificacion">{{ obtenerNombreClasificacion(libro) }}</span>
+            <span class="badge-estado">{{ formatearEstado(libro.estado) }} ({{ libro.stock }})</span>
           </div>
 
-          @if (libro.autor) {
-            <p><strong>Autor:</strong> {{ libro.autor }}</p>
-          }
-          <p><strong>ISBN:</strong> {{ libro.isbn }}</p>
-          <p><strong>Biblioteca:</strong> {{ obtenerNombreBiblioteca(libro) }}</p>
-          <p><strong>Categoría:</strong> {{ obtenerNombreCategoria(libro) }}</p>
-          <p><strong>Clasificación:</strong> {{ obtenerNombreClasificacion(libro) }}</p>
-          <p><strong>Año:</strong> {{ libro.anioPublicacion }}</p>
-          <p><strong>Precio:</strong> {{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
-          <p><strong>Stock:</strong> {{ libro.stock }}</p>
+          <h2 class="libro-titulo">{{ libro.titulo }}</h2>
+
+          <div class="libro-meta">
+            <p><strong>Categoría:</strong> {{ obtenerNombreCategoria(libro) }}</p>
+            <p><strong>Biblioteca:</strong> {{ obtenerNombreBiblioteca(libro) }}</p>
+            <p class="meta-inline">
+              <strong>ISBN:</strong> {{ libro.isbn }} · <strong>Año:</strong> {{ libro.anioPublicacion }}
+            </p>
+          </div>
+
+          <p class="libro-precio">{{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
 
           <div class="card-footer">
             <a [routerLink]="['/libros', libro.idLibro]" class="link-detail">Ver detalle →</a>
 
-            @if (puedeGestionarLibros()) {
+            @if (puedeGestionarLibros() || puedeAgregarStock()) {
               <div class="admin-actions">
-                <button type="button" class="btn-mini" (click)="abrirEditar(libro)">Editar</button>
-                <button type="button" class="btn-mini" (click)="sumarStock(libro)">+1 Stock</button>
-                <button type="button" class="btn-mini btn-danger" (click)="solicitarEliminarLibro(libro)">
-                  Eliminar
-                </button>
+                @if (puedeGestionarLibros()) {
+                  <button type="button" class="btn-mini" (click)="abrirEditar(libro)">Editar</button>
+                }
+                @if (puedeAgregarStock()) {
+                  <button type="button" class="btn-mini" (click)="sumarStock(libro)">+1 Stock</button>
+                }
+                @if (puedeGestionarLibros()) {
+                  <button type="button" class="btn-mini btn-danger" (click)="solicitarEliminarLibro(libro)">
+                    Eliminar
+                  </button>
+                }
               </div>
             }
           </div>

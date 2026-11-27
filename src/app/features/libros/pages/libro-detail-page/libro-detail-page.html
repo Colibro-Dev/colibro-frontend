@@ -1,97 +1,169 @@
 <section class="libro-detail-page">
-  <div class="top-actions">
+  <div class="top-nav">
     <a routerLink="/libros" class="back-link">← Volver al catálogo</a>
   </div>
 
   @if (cargando()) {
-    <div class="state-box">Cargando detalle del libro...</div>
+    <div class="state-box">Cargando información del libro...</div>
   } @else if (error()) {
-    <div class="state-box state-error">
-      <p>{{ error() }}</p>
-      <a routerLink="/libros" class="btn-secondary">Ir al catálogo</a>
+    <div class="alert alert-error" role="alert">
+      <span>{{ error() }}</span>
     </div>
   } @else if (libro(); as item) {
-    <article class="book-profile-card">
-      <header class="book-header">
-        <div class="title-block">
-          <div class="tags-row">
-            <span class="tag-classification">{{ obtenerNombreClasificacion(item) }}</span>
-            <span class="tag-category">{{ obtenerNombreCategoria(item) }}</span>
-          </div>
-
+    <article class="detail-card">
+      <div class="detail-header">
+        <div>
+          <p class="eyebrow">DETALLE DEL LIBRO</p>
           <h1>{{ item.titulo }}</h1>
-
           @if (item.autor) {
-            <p class="author">Por {{ item.autor }}</p>
+            <p class="author">Autor: <strong>{{ item.autor }}</strong></p>
           }
         </div>
-
-        <div class="status-box">
-          <span
-            class="badge"
-            [class.badge-available]="estaDisponible(item)"
-            [class.badge-unavailable]="!estaDisponible(item)"
-          >
-            {{ estaDisponible(item) ? 'Disponible' : 'Agotado' }}
-          </span>
-          <span class="stock-count">{{ item.stock }} {{ item.stock === 1 ? 'ejemplar' : 'ejemplares' }} en stock</span>
-          <span class="price">{{ item.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
-        </div>
-      </header>
+        <span class="badge">{{ item.estado || 'DISPONIBLE' }}</span>
+      </div>
 
       @if (item.descripcion) {
-        <section class="description-section">
-          <h2>Sinopsis / Descripción</h2>
-          <p>{{ item.descripcion }}</p>
-        </section>
+        <p class="description">{{ item.descripcion }}</p>
       }
 
-      <section class="specs-grid">
-        <div class="spec-item">
-          <span class="label">ISBN</span>
-          <span class="value">{{ item.isbn }}</span>
+      <div class="info-grid">
+        <div class="info-box">
+          <span class="info-label">ISBN</span>
+          <strong>{{ item.isbn }}</strong>
         </div>
 
-        <div class="spec-item">
-          <span class="label">Año de publicación</span>
-          <span class="value">{{ item.anioPublicacion }}</span>
+        <div class="info-box">
+          <span class="info-label">Año de publicación</span>
+          <strong>{{ item.anioPublicacion }}</strong>
         </div>
 
-        <div class="spec-item">
-          <span class="label">Biblioteca donde se encuentra</span>
-          <a [routerLink]="['/bibliotecas', item.idBiblioteca]" class="value-link">
-            {{ obtenerNombreBiblioteca(item) }} →
-          </a>
+        <div class="info-box">
+          <span class="info-label">Precio</span>
+          <strong>{{ item.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
         </div>
 
-        <div class="spec-item">
-          <span class="label">Estado del registro</span>
-          <span class="value">{{ item.estado || (estaDisponible(item) ? 'DISPONIBLE' : 'AGOTADO') }}</span>
+        <div class="info-box">
+          <span class="info-label">Stock</span>
+          <strong>{{ item.stock }}</strong>
         </div>
-      </section>
 
-      <footer class="book-actions">
-        @if (estaDisponible(item)) {
-          <a
-            [routerLink]="['/reservas/nueva']"
-            [queryParams]="{ libroId: item.idLibro, bibliotecaId: item.idBiblioteca }"
+        <div class="info-box">
+          <span class="info-label">ESTADO DEL REGISTRO</span>
+          <strong>{{ item.estado || 'DISPONIBLE' }}</strong>
+        </div>
+      </div>
+
+      @if (esSuperAdmin()) {
+        <div class="detail-actions">
+          <button
+            type="button"
             class="btn-primary"
+            [disabled]="consultandoReservas()"
+            (click)="consultarReservasLibro()"
           >
-            Solicitar reserva
-          </a>
-          <a
-            [routerLink]="['/ventas/nueva']"
-            [queryParams]="{ libroId: item.idLibro, bibliotecaId: item.idBiblioteca }"
+            {{ consultandoReservas() ? 'Consultando...' : 'Consultar reservas' }}
+          </button>
+
+          <button
+            type="button"
             class="btn-secondary"
+            [disabled]="consultandoCompras()"
+            (click)="consultarComprasLibro()"
           >
-            Registrar compra
-          </a>
+            {{ consultandoCompras() ? 'Consultando...' : 'Consultar compras' }}
+          </button>
+        </div>
+      } @else {
+        <div class="detail-actions">
+          <button type="button" class="btn-primary" (click)="solicitarReserva()">Solicitar reserva</button>
+          <button type="button" class="btn-secondary" (click)="registrarCompra()">Registrar compra</button>
+        </div>
+      }
+    </article>
+
+    <app-modal-dialog
+      [open]="esSuperAdmin() && modalTipo() != null"
+      [title]="
+        modalTipo() === 'reservas'
+          ? 'Reservas de usuarios · ' + item.titulo + ' (' + (cantidadReservasLibro() ?? 0) + ')'
+          : 'Compras de usuarios · ' + item.titulo + ' (' + (cantidadComprasLibro() ?? 0) + ')'
+      "
+      (closed)="cerrarModalMovimientos()"
+    >
+      @if (modalTipo() === 'reservas') {
+        @if (listaReservasLibro().length === 0) {
+          <p class="modal-empty">No hay reservas hechas por usuarios para este libro.</p>
         } @else {
-          <div class="unavailable-notice">
-            Este ejemplar no tiene unidades disponibles actualmente en esta biblioteca.
+          <div class="movimientos-list">
+            @for (reg of listaReservasLibro(); track reg.id) {
+              <div class="movimiento-card">
+                <div class="movimiento-top">
+                  <strong>{{ reg.titulo }}</strong>
+                  @if (reg.estado) {
+                    <span class="movimiento-badge">{{ reg.estado }}</span>
+                  }
+                </div>
+                @if (reg.usuarioInfo) {
+                  <p class="movimiento-usuario"><strong>Usuario:</strong> {{ reg.usuarioInfo }}</p>
+                }
+                <div class="movimiento-meta">
+                  <span><strong>Cantidad:</strong> {{ reg.cantidad }}</span>
+                  @if (reg.fecha) {
+                    <span><strong>Fecha:</strong> {{ reg.fecha }}</span>
+                  }
+                </div>
+                <dl class="movimiento-detalle">
+                  @for (campo of entradasDetalle(reg.raw); track campo.clave) {
+                    <div>
+                      <dt>{{ campo.clave }}</dt>
+                      <dd>{{ campo.valor }}</dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
           </div>
         }
-      </footer>
-    </article>
+      }
+
+      @if (modalTipo() === 'compras') {
+        @if (listaComprasLibro().length === 0) {
+          <p class="modal-empty">No hay compras hechas por usuarios para este libro.</p>
+        } @else {
+          <div class="movimientos-list">
+            @for (reg of listaComprasLibro(); track reg.id) {
+              <div class="movimiento-card">
+                <div class="movimiento-top">
+                  <strong>{{ reg.titulo }}</strong>
+                  @if (reg.estado) {
+                    <span class="movimiento-badge">{{ reg.estado }}</span>
+                  }
+                </div>
+                @if (reg.usuarioInfo) {
+                  <p class="movimiento-usuario"><strong>Usuario:</strong> {{ reg.usuarioInfo }}</p>
+                }
+                <div class="movimiento-meta">
+                  <span><strong>Cantidad:</strong> {{ reg.cantidad }}</span>
+                  @if (reg.total != null) {
+                    <span><strong>Total:</strong> {{ reg.total | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+                  }
+                  @if (reg.fecha) {
+                    <span><strong>Fecha:</strong> {{ reg.fecha }}</span>
+                  }
+                </div>
+                <dl class="movimiento-detalle">
+                  @for (campo of entradasDetalle(reg.raw); track campo.clave) {
+                    <div>
+                      <dt>{{ campo.clave }}</dt>
+                      <dd>{{ campo.valor }}</dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
+          </div>
+        }
+      }
+    </app-modal-dialog>
   }
 </section>
