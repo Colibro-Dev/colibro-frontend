@@ -20,6 +20,7 @@ export class BibliotecasListPage implements OnInit {
   bibliotecas = signal<Biblioteca[]>([]);
   cargando = signal<boolean>(false);
   guardando = signal<boolean>(false);
+  cambiandoEstadoId = signal<number | null>(null);
   mostrarModal = signal<boolean>(false);
   idEditando = signal<number | null>(null);
 
@@ -38,7 +39,8 @@ export class BibliotecasListPage implements OnInit {
       rol === 'SUPERADMIN' ||
       rol === 'ROLE_SUPER_ADMIN' ||
       rol === 'ADMIN_GENERAL' ||
-      rol === 'ROLE_ADMIN_GENERAL'
+      rol === 'ROLE_ADMIN_GENERAL' ||
+      rol === 'ADMINISTRADOR_GENERAL'
     );
   });
 
@@ -179,47 +181,58 @@ export class BibliotecasListPage implements OnInit {
     });
   }
 
-  alternarEstado(bib: Biblioteca): void {
-    if (!this.esAdminGeneral() || bib.idBiblioteca == null) return;
-    this.limpiarMensajes();
+ alternarEstado(bib: Biblioteca): void {
+    if (!this.esAdminGeneral()) return;
 
-    const estadoActual = (bib.estado || 'ACTIVO').toUpperCase();
-    const nuevoEstado = estadoActual === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    const actualizada: Biblioteca = { ...bib, estado: nuevoEstado };
+    const rawId =
+      bib.idBiblioteca ??
+      (bib as unknown as Record<string, unknown>)['id'] ??
+      (bib as unknown as Record<string, unknown>)['id_biblioteca'];
+    const id = Number(rawId);
 
-    this.bibliotecaService.actualizar(Number(bib.idBiblioteca), actualizada).subscribe({
-      next: () => {
-        this.mensajeExito.set(`Estado de "${bib.nombre}" cambiado a ${nuevoEstado}.`);
-        this.cargarBibliotecas();
-      },
-      error: (err) => {
-        const detalle = err?.error?.message || err?.error || 'No se pudo actualizar el estado.';
-        this.mensajeError.set(`Error al actualizar estado: ${detalle}`);
-      }
-    });
-  }
+    if (!rawId || Number.isNaN(id)) {
+      this.mensajeError.set('No se encontró un ID válido para cambiar el estado de la biblioteca.');
+      return;
+    }
 
-  eliminarBiblioteca(bib: Biblioteca): void {
-    if (!this.esAdminGeneral() || bib.idBiblioteca == null) return;
-    const confirmado = window.confirm(`¿Eliminar la biblioteca "${bib.nombre}"?`);
-    if (!confirmado) return;
+    if (this.cambiandoEstadoId() === id) return;
 
     this.limpiarMensajes();
-    this.bibliotecaService.eliminar(Number(bib.idBiblioteca)).subscribe({
-      next: () => {
-        this.mensajeExito.set(`Biblioteca "${bib.nombre}" eliminada.`);
-        this.cargarBibliotecas();
+    this.cambiandoEstadoId.set(id);
+
+    const estadoActual = (bib.estado || 'ACTIVO').trim().toUpperCase();
+    const nuevoEstado: 'ACTIVO' | 'INACTIVO' = estadoActual === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+    this.bibliotecaService.cambiarEstado(id, nuevoEstado).subscribe({
+      next: (resp) => {
+        this.cambiandoEstadoId.set(null);
+        const estadoFinal = ((resp?.estado ?? nuevoEstado) || nuevoEstado).toString().trim().toUpperCase();
+
+        this.bibliotecas.update((lista) =>
+          lista.map((item) => {
+            const itemId = Number(
+              item.idBiblioteca ??
+                (item as unknown as Record<string, unknown>)['id'] ??
+                (item as unknown as Record<string, unknown>)['id_biblioteca']
+            );
+            return itemId === id ? { ...item, ...(resp ?? {}), estado: estadoFinal } : item;
+          })
+        );
+
+        this.mensajeExito.set(`Estado de "${bib.nombre}" cambiado a ${estadoFinal}.`);
       },
       error: (err) => {
+        this.cambiandoEstadoId.set(null);
         const detalle =
           err?.error?.message ||
-          err?.error ||
-          'No se puede eliminar si tiene libros, reservas o ventas asociadas.';
-        this.mensajeError.set(`No se pudo eliminar: ${detalle}`);
+          (typeof err?.error === 'string' ? err.error : '') ||
+          err?.message ||
+          'No se pudo actualizar el estado.';
+        this.mensajeError.set(`Error al cambiar estado (${err?.status ?? 'sin estado'}): ${detalle}`);
       }
     });
   }
-
+  
   private limpiarMensajes(): void {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
@@ -242,7 +255,9 @@ export class BibliotecasListPage implements OnInit {
         const rolObj =
           parsed['rol'] ??
           parsed['role'] ??
-          (parsed['usuario'] as Record<string, unknown> | undefined)?.['rol'];
+          parsed['roleName'] ??
+          (parsed['usuario'] as Record<string, unknown> | undefined)?.['rol'] ??
+          (parsed['usuario'] as Record<string, unknown> | undefined)?.['roleName'];
         if (typeof rolObj === 'string' && rolObj.trim()) {
           return rolObj.trim().toUpperCase().replace(/\s+/g, '_');
         }

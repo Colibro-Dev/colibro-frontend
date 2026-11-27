@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LibroService } from '../../../../core/services/libro.service';
-import { CatalogoItem } from '../../../../core/models/libro.model';
+import { CatalogoService } from '../../../../core/services/catalogo.service';
+import { CatalogoItem } from '../../../../core/models/catalogo.model';
+import { obtenerPermisosPorRol } from '../../../../core/auth/role-permissions';
 
 @Component({
   selector: 'app-catalogos-admin-page',
@@ -13,11 +14,16 @@ import { CatalogoItem } from '../../../../core/models/libro.model';
 })
 export class CatalogosAdminPage implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly libroService = inject(LibroService);
+  private readonly catalogoService = inject(CatalogoService);
+
+  readonly permisos = computed(() => obtenerPermisosPorRol());
+  readonly puedeGestionarCatalogos = computed(() => {
+    const p = this.permisos();
+    return p.esAdminGeneral || p.puedeGestionarLibros;
+  });
 
   categorias = signal<CatalogoItem[]>([]);
   clasificaciones = signal<CatalogoItem[]>([]);
-
   cargando = signal<boolean>(false);
   guardandoCategoria = signal<boolean>(false);
   guardandoClasificacion = signal<boolean>(false);
@@ -43,26 +49,29 @@ export class CatalogosAdminPage implements OnInit {
     this.cargando.set(true);
     this.limpiarMensajes();
 
-    this.libroService.listarCategorias().subscribe({
-      next: (data) => {
-        this.categorias.set(data ?? []);
-        this.cargando.set(false);
+    this.catalogoService.listarCategorias().subscribe({
+      next: (cats) => {
+        this.categorias.set(cats ?? []);
+        this.catalogoService.listarClasificaciones().subscribe({
+          next: (clas) => {
+            this.clasificaciones.set(clas ?? []);
+            this.cargando.set(false);
+          },
+          error: (err) => {
+            this.cargando.set(false);
+            this.mostrarError('No se pudieron cargar las clasificaciones.', err);
+          }
+        });
       },
-      error: () => {
-        this.mensajeError.set('No se pudieron cargar las categorías.');
+      error: (err) => {
         this.cargando.set(false);
-      }
-    });
-
-    this.libroService.listarClasificaciones().subscribe({
-      next: (data) => this.clasificaciones.set(data ?? []),
-      error: () => {
-        this.mensajeError.set('No se pudieron cargar las clasificaciones.');
+        this.mostrarError('No se pudieron cargar las categorías.', err);
       }
     });
   }
 
   crearCategoria(): void {
+    if (!this.puedeGestionarCatalogos()) return;
     if (this.categoriaForm.invalid) {
       this.categoriaForm.markAllAsTouched();
       return;
@@ -71,46 +80,50 @@ export class CatalogosAdminPage implements OnInit {
     this.guardandoCategoria.set(true);
     this.limpiarMensajes();
 
-    const payload: CatalogoItem = this.categoriaForm.getRawValue();
-    this.libroService.crearCategoria(payload).subscribe({
-      next: () => {
+    const raw = this.categoriaForm.getRawValue();
+    const payload: CatalogoItem = {
+      nombre: raw.nombre.trim(),
+      descripcion: raw.descripcion.trim() || undefined
+    };
+
+    this.catalogoService.crearCategoria(payload).subscribe({
+      next: (creada) => {
         this.guardandoCategoria.set(false);
         this.categoriaForm.reset({ nombre: '', descripcion: '' });
-        this.mensajeExito.set('Categoría creada correctamente.');
-        this.cargarCatalogos();
+        this.categorias.update((lista) => [...lista, creada ?? payload]);
+        this.mostrarExito(`Categoría "${payload.nombre}" creada correctamente.`);
       },
       error: (err) => {
         this.guardandoCategoria.set(false);
-        const detalle = err?.error?.message || err?.error || 'Revisa si ya existe una categoría con ese nombre.';
-        this.mensajeError.set(`No se pudo crear la categoría: ${detalle}`);
+        this.mostrarError(`No se pudo crear la categoría "${payload.nombre}".`, err);
       }
     });
   }
 
   eliminarCategoria(item: CatalogoItem): void {
-    const id = item.id ?? item.idCategoria;
-    if (!id) return;
-
-    const confirmado = window.confirm(`¿Deseas eliminar la categoría "${item.nombre}"?`);
-    if (!confirmado) return;
+    if (!this.puedeGestionarCatalogos()) return;
+    const id = Number(item.id ?? item.idCategoria);
+    if (!id) {
+      this.mostrarError('No se encontró un ID válido para la categoría.');
+      return;
+    }
 
     this.limpiarMensajes();
-    this.libroService.eliminarCategoria(id).subscribe({
+    this.catalogoService.eliminarCategoria(id).subscribe({
       next: () => {
-        this.mensajeExito.set(`Categoría "${item.nombre}" eliminada.`);
-        this.cargarCatalogos();
+        this.categorias.update((lista) =>
+          lista.filter((c) => Number(c.id ?? c.idCategoria) !== id)
+        );
+        this.mostrarExito(`Categoría "${item.nombre}" eliminada.`);
       },
       error: (err) => {
-        const detalle =
-          err?.error?.message ||
-          err?.error ||
-          'No puede eliminarse si tiene libros asociados.';
-        this.mensajeError.set(`No se pudo eliminar la categoría: ${detalle}`);
+        this.mostrarError(`No se pudo eliminar la categoría "${item.nombre}".`, err);
       }
     });
   }
 
   crearClasificacion(): void {
+    if (!this.puedeGestionarCatalogos()) return;
     if (this.clasificacionForm.invalid) {
       this.clasificacionForm.markAllAsTouched();
       return;
@@ -119,47 +132,85 @@ export class CatalogosAdminPage implements OnInit {
     this.guardandoClasificacion.set(true);
     this.limpiarMensajes();
 
-    const payload: CatalogoItem = this.clasificacionForm.getRawValue();
-    this.libroService.crearClasificacion(payload).subscribe({
-      next: () => {
+    const raw = this.clasificacionForm.getRawValue();
+    const payload: CatalogoItem = {
+      nombre: raw.nombre.trim(),
+      descripcion: raw.descripcion.trim() || undefined
+    };
+
+    this.catalogoService.crearClasificacion(payload).subscribe({
+      next: (creada) => {
         this.guardandoClasificacion.set(false);
         this.clasificacionForm.reset({ nombre: '', descripcion: '' });
-        this.mensajeExito.set('Clasificación creada correctamente.');
-        this.cargarCatalogos();
+        this.clasificaciones.update((lista) => [...lista, creada ?? payload]);
+        this.mostrarExito(`Clasificación "${payload.nombre}" creada correctamente.`);
       },
       error: (err) => {
         this.guardandoClasificacion.set(false);
-        const detalle = err?.error?.message || err?.error || 'Revisa si ya existe una clasificación con ese nombre.';
-        this.mensajeError.set(`No se pudo crear la clasificación: ${detalle}`);
+        this.mostrarError(`No se pudo crear la clasificación "${payload.nombre}".`, err);
       }
     });
   }
 
   eliminarClasificacion(item: CatalogoItem): void {
-    const id = item.id ?? item.idClasificacion;
-    if (!id) return;
-
-    const confirmado = window.confirm(`¿Deseas eliminar la clasificación "${item.nombre}"?`);
-    if (!confirmado) return;
+    if (!this.puedeGestionarCatalogos()) return;
+    const id = Number(item.id ?? item.idClasificacion);
+    if (!id) {
+      this.mostrarError('No se encontró un ID válido para la clasificación.');
+      return;
+    }
 
     this.limpiarMensajes();
-    this.libroService.eliminarClasificacion(id).subscribe({
+    this.catalogoService.eliminarClasificacion(id).subscribe({
       next: () => {
-        this.mensajeExito.set(`Clasificación "${item.nombre}" eliminada.`);
-        this.cargarCatalogos();
+        this.clasificaciones.update((lista) =>
+          lista.filter((c) => Number(c.id ?? c.idClasificacion) !== id)
+        );
+        this.mostrarExito(`Clasificación "${item.nombre}" eliminada.`);
       },
       error: (err) => {
-        const detalle =
-          err?.error?.message ||
-          err?.error ||
-          'No puede eliminarse si tiene libros asociados.';
-        this.mensajeError.set(`No se pudo eliminar la clasificación: ${detalle}`);
+        this.mostrarError(`No se pudo eliminar la clasificación "${item.nombre}".`, err);
       }
     });
+  }
+
+  idCategoria(item: CatalogoItem): number | undefined {
+    return item.id ?? item.idCategoria;
+  }
+
+  idClasificacion(item: CatalogoItem): number | undefined {
+    return item.id ?? item.idClasificacion;
+  }
+
+  private mostrarExito(msg: string): void {
+    this.mensajeError.set(null);
+    this.mensajeExito.set(msg);
+    this.scrollAlerta();
+  }
+
+  private mostrarError(prefijo: string, err?: unknown): void {
+    this.mensajeExito.set(null);
+    const e = err as { status?: number; message?: string; error?: { message?: string } | string };
+    const detalle =
+      (typeof e?.error === 'object' && e?.error?.message) ||
+      (typeof e?.error === 'string' && e.error) ||
+      e?.message ||
+      '';
+    this.mensajeError.set(
+      detalle ? `${prefijo} (${e?.status ?? 'error'}): ${detalle}` : prefijo
+    );
+    this.scrollAlerta();
   }
 
   private limpiarMensajes(): void {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
+  }
+
+  private scrollAlerta(): void {
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      document.querySelector('.alert')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }
 }

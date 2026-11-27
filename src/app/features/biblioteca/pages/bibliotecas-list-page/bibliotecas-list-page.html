@@ -146,11 +146,17 @@
             @if (esAdminGeneral()) {
               <div class="admin-actions">
                 <button type="button" class="btn-mini" (click)="abrirEditar(bib)">Editar</button>
-                <button type="button" class="btn-mini btn-warn" (click)="alternarEstado(bib)">
-                  {{ (bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' ? 'Inactivar' : 'Activar' }}
-                </button>
-                <button type="button" class="btn-mini btn-danger" (click)="eliminarBiblioteca(bib)">
-                  Eliminar
+                <button
+                  type="button"
+                  class="btn-mini btn-warn"
+                  [disabled]="cambiandoEstadoId() === bib.idBiblioteca"
+                  (click)="alternarEstado(bib)"
+                >
+                  @if (cambiandoEstadoId() === bib.idBiblioteca) {
+                    Cambiando...
+                  } @else {
+                    {{ (bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' ? 'Inactivar' : 'Activar' }}
+                  }
                 </button>
               </div>
             }

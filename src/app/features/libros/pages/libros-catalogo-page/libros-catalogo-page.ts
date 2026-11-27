@@ -1,22 +1,33 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { LibroService } from '../../../../core/services/libro.service';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
-import { CatalogoItem, Libro } from '../../../../core/models/libro.model';
+import { CatalogoService } from '../../../../core/services/catalogo.service';
+import { Libro, CatalogoItem } from '../../../../core/models/libro.model';
 import { Biblioteca } from '../../../../core/models/biblioteca.model';
+import { obtenerPermisosPorRol } from '../../../../core/auth/role-permissions';
+import { ModalDialogComponent } from '../../../../shared/ui/molecules/modal-dialog/modal-dialog';
 
 @Component({
   selector: 'app-libros-catalogo-page',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ModalDialogComponent],
   templateUrl: './libros-catalogo-page.html',
   styleUrl: './libros-catalogo-page.scss'
 })
 export class LibrosCatalogoPage implements OnInit {
+  private readonly fb = inject(FormBuilder);
   private readonly libroService = inject(LibroService);
   private readonly bibliotecaService = inject(BibliotecaService);
-  private readonly route = inject(ActivatedRoute);
+  private readonly catalogoService = inject(CatalogoService);
+
+  readonly permisos = computed(() => obtenerPermisosPorRol());
+  readonly puedeGestionarLibros = computed(() => {
+    const p = this.permisos();
+    return p.esAdminGeneral || p.puedeGestionarLibros;
+  });
 
   libros = signal<Libro[]>([]);
   bibliotecas = signal<Biblioteca[]>([]);
@@ -24,99 +35,265 @@ export class LibrosCatalogoPage implements OnInit {
   clasificaciones = signal<CatalogoItem[]>([]);
 
   cargando = signal<boolean>(false);
-  error = signal<string | null>(null);
+  guardando = signal<boolean>(false);
+  mostrarModal = signal<boolean>(false);
+  idEditando = signal<number | null>(null);
 
   busqueda = signal<string>('');
-  bibliotecaIdFiltro = signal<string>('');
-  categoriaIdFiltro = signal<string>('');
-  clasificacionIdFiltro = signal<string>('');
+  filtroBiblioteca = signal<string>('');
+  filtroCategoria = signal<string>('');
+  filtroClasificacion = signal<string>('');
 
-  librosFiltrados = computed(() => {
+  mensajeExito = signal<string | null>(null);
+  mensajeError = signal<string | null>(null);
+
+  readonly librosFiltrados = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
-    const bibId = this.bibliotecaIdFiltro();
-    const catId = this.categoriaIdFiltro();
-    const claId = this.clasificacionIdFiltro();
+    const bibId = this.filtroBiblioteca();
+    const catId = this.filtroCategoria();
+    const clasId = this.filtroClasificacion();
 
-    return this.libros().filter(libro => {
-      const matchBib = !bibId || String(libro.idBiblioteca) === bibId;
-      const matchCat = !catId || String(libro.idCategoria) === catId;
-      const matchCla = !claId || String(libro.idClasificacion) === claId;
-      const matchTexto =
-        !texto ||
-        (libro.titulo || '').toLowerCase().includes(texto) ||
-        (libro.autor || '').toLowerCase().includes(texto) ||
-        (libro.isbn || '').toLowerCase().includes(texto);
+    return this.libros().filter((libro) => {
+      const titulo = (libro.titulo || '').toLowerCase();
+      const autor = (libro.autor || '').toLowerCase();
+      const isbn = (libro.isbn || '').toLowerCase();
 
-      return matchBib && matchCat && matchCla && matchTexto;
+      const coincideTexto =
+        !texto || titulo.includes(texto) || autor.includes(texto) || isbn.includes(texto);
+
+      const coincideBib = !bibId || String(libro.idBiblioteca) === bibId;
+      const coincideCat = !catId || String(libro.idCategoria) === catId;
+      const coincideClas = !clasId || String(libro.idClasificacion) === clasId;
+
+      return coincideTexto && coincideBib && coincideCat && coincideClas;
     });
   });
 
-  ngOnInit(): void {
-    const queryBibId = this.route.snapshot.queryParamMap.get('bibliotecaId');
-    if (queryBibId) {
-      this.bibliotecaIdFiltro.set(queryBibId);
-    }
+  form = this.fb.nonNullable.group({
+    titulo: ['', [Validators.required, Validators.minLength(2)]],
+    autor: [''],
+    isbn: ['', [Validators.required]],
+    anioPublicacion: [new Date().getFullYear(), [Validators.required, Validators.min(1000)]],
+    precioLibro: [0, [Validators.required, Validators.min(0)]],
+    stock: [0, [Validators.required, Validators.min(0)]],
+    estado: ['DISPONIBLE', [Validators.required]],
+    idBiblioteca: [0, [Validators.required, Validators.min(1)]],
+    idCategoria: [0, [Validators.required, Validators.min(1)]],
+    idClasificacion: [0, [Validators.required, Validators.min(1)]],
+    descripcion: ['']
+  });
 
-    this.cargarCatalogo();
+  ngOnInit(): void {
+    this.cargarDatosIniciales();
   }
 
-  cargarCatalogo(): void {
+  cargarDatosIniciales(): void {
     this.cargando.set(true);
-    this.error.set(null);
+    this.limpiarMensajes();
 
     this.libroService.listarLibros().subscribe({
       next: (data) => {
         this.libros.set(data ?? []);
         this.cargando.set(false);
       },
-      error: () => {
-        this.error.set('No se pudo cargar el catálogo de libros. Verifica que el backend esté activo en http://localhost:8080.');
+      error: (err) => {
         this.cargando.set(false);
+        this.mostrarError('No se pudieron cargar los libros.', err);
       }
     });
 
     this.bibliotecaService.listarTodas().subscribe({
-      next: (data) => this.bibliotecas.set(data ?? []),
+      next: (bibs) => this.bibliotecas.set(bibs ?? []),
       error: () => {}
     });
 
-    this.libroService.listarCategorias().subscribe({
-      next: (data) => this.categorias.set(data ?? []),
+    this.catalogoService.listarCategorias().subscribe({
+      next: (cats) => this.categorias.set(cats ?? []),
       error: () => {}
     });
 
-    this.libroService.listarClasificaciones().subscribe({
-      next: (data) => this.clasificaciones.set(data ?? []),
+    this.catalogoService.listarClasificaciones().subscribe({
+      next: (clas) => this.clasificaciones.set(clas ?? []),
       error: () => {}
     });
   }
 
-  limpiarFiltros(): void {
-    this.busqueda.set('');
-    this.bibliotecaIdFiltro.set('');
-    this.categoriaIdFiltro.set('');
-    this.clasificacionIdFiltro.set('');
+  abrirAgregar(): void {
+    if (!this.puedeGestionarLibros()) return;
+    this.limpiarMensajes();
+    this.idEditando.set(null);
+
+    const primeraBib = this.bibliotecas()[0]?.idBiblioteca ?? 0;
+    const primeraCat = this.idDeCategoria(this.categorias()[0]) ?? 0;
+    const primeraClas = this.idDeClasificacion(this.clasificaciones()[0]) ?? 0;
+
+    this.form.reset({
+      titulo: '',
+      autor: '',
+      isbn: '',
+      anioPublicacion: new Date().getFullYear(),
+      precioLibro: 0,
+      stock: 1,
+      estado: 'DISPONIBLE',
+      idBiblioteca: Number(primeraBib),
+      idCategoria: Number(primeraCat),
+      idClasificacion: Number(primeraClas),
+      descripcion: ''
+    });
+
+    this.mostrarModal.set(true);
   }
 
-  obtenerNombreBiblioteca(libro: Libro): string {
-    if (libro.nombreBiblioteca) return libro.nombreBiblioteca;
-    const encontrada = this.bibliotecas().find(b => b.idBiblioteca === libro.idBiblioteca);
-    return encontrada?.nombre || `Biblioteca #${libro.idBiblioteca}`;
+  abrirEditar(libro: Libro): void {
+    if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
+    this.limpiarMensajes();
+    this.idEditando.set(Number(libro.idLibro));
+
+    this.form.patchValue({
+      titulo: libro.titulo ?? '',
+      autor: libro.autor ?? '',
+      isbn: libro.isbn ?? '',
+      anioPublicacion: Number(libro.anioPublicacion ?? new Date().getFullYear()),
+      precioLibro: Number(libro.precioLibro ?? 0),
+      stock: Number(libro.stock ?? 0),
+      estado: (libro.estado || 'DISPONIBLE').toUpperCase(),
+      idBiblioteca: Number(libro.idBiblioteca ?? 0),
+      idCategoria: Number(libro.idCategoria ?? 0),
+      idClasificacion: Number(libro.idClasificacion ?? 0),
+      descripcion: libro.descripcion ?? ''
+    });
+
+    this.mostrarModal.set(true);
   }
 
-  obtenerNombreCategoria(libro: Libro): string {
-    if (libro.nombreCategoria) return libro.nombreCategoria;
-    const encontrada = this.categorias().find(c => (c.id ?? c.idCategoria) === libro.idCategoria);
-    return encontrada?.nombre || `Categoría #${libro.idCategoria}`;
+  cerrarModal(): void {
+    this.mostrarModal.set(false);
+    this.idEditando.set(null);
+    this.form.reset();
   }
 
-  obtenerNombreClasificacion(libro: Libro): string {
-    if (libro.nombreClasificacion) return libro.nombreClasificacion;
-    const encontrada = this.clasificaciones().find(c => (c.id ?? c.idClasificacion) === libro.idClasificacion);
-    return encontrada?.nombre || `Clasificación #${libro.idClasificacion}`;
+  guardarLibro(): void {
+    if (!this.puedeGestionarLibros()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.guardando.set(true);
+    this.limpiarMensajes();
+
+    const raw = this.form.getRawValue();
+    const payload: Libro = {
+      titulo: raw.titulo.trim(),
+      autor: raw.autor.trim() || undefined,
+      isbn: raw.isbn.trim(),
+      anioPublicacion: Number(raw.anioPublicacion),
+      precioLibro: Number(raw.precioLibro),
+      stock: Number(raw.stock),
+      estado: raw.estado,
+      idBiblioteca: Number(raw.idBiblioteca),
+      idCategoria: Number(raw.idCategoria),
+      idClasificacion: Number(raw.idClasificacion),
+      descripcion: raw.descripcion.trim() || undefined
+    };
+
+    const id = this.idEditando();
+    const peticion$ =
+      id != null
+        ? this.libroService.actualizarLibro(id, payload)
+        : this.libroService.crearLibro(payload);
+
+    peticion$.subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.mostrarModal.set(false);
+        this.idEditando.set(null);
+        this.mostrarExito(
+          id != null ? 'Libro actualizado correctamente.' : 'Libro agregado al catálogo.'
+        );
+        this.cargarDatosIniciales();
+      },
+      error: (err) => {
+        this.guardando.set(false);
+        this.mostrarError('No se pudo guardar el libro.', err);
+      }
+    });
   }
 
-  estaDisponible(libro: Libro): boolean {
-    return (libro.stock ?? 0) > 0 && (libro.estado || 'DISPONIBLE').toUpperCase() !== 'AGOTADO';
+  sumarStock(libro: Libro): void {
+    if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
+    const id = Number(libro.idLibro);
+    this.limpiarMensajes();
+
+    this.libroService.agregarStock(id, 1).subscribe({
+      next: (actualizado) => {
+        const nuevoStock = actualizado?.stock ?? Number(libro.stock) + 1;
+        this.libros.update((lista) =>
+          lista.map((item) =>
+            Number(item.idLibro) === id ? { ...item, ...(actualizado ?? {}), stock: nuevoStock } : item
+          )
+        );
+        this.mostrarExito(`Stock de "${libro.titulo}" actualizado a ${nuevoStock}.`);
+      },
+      error: (err) => {
+        this.mostrarError(`No se pudo sumar stock a "${libro.titulo}".`, err);
+      }
+    });
+  }
+
+  eliminarLibro(libro: Libro): void {
+    if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
+    const id = Number(libro.idLibro);
+    this.limpiarMensajes();
+
+    this.libroService.eliminarLibro(id).subscribe({
+      next: () => {
+        this.libros.update((lista) => lista.filter((item) => Number(item.idLibro) !== id));
+        this.mostrarExito(`Libro "${libro.titulo}" eliminado.`);
+      },
+      error: (err) => {
+        this.mostrarError(`No se pudo eliminar "${libro.titulo}".`, err);
+      }
+    });
+  }
+
+  idDeCategoria(item?: CatalogoItem): number | undefined {
+    return item?.id ?? item?.idCategoria;
+  }
+
+  idDeClasificacion(item?: CatalogoItem): number | undefined {
+    return item?.id ?? item?.idClasificacion;
+  }
+
+  private mostrarExito(msg: string): void {
+    this.mensajeError.set(null);
+    this.mensajeExito.set(msg);
+    this.scrollAlerta();
+  }
+
+  private mostrarError(prefijo: string, err?: unknown): void {
+    this.mensajeExito.set(null);
+    const e = err as { status?: number; message?: string; error?: { message?: string } | string };
+    const detalle =
+      (typeof e?.error === 'object' && e?.error?.message) ||
+      (typeof e?.error === 'string' && e.error) ||
+      e?.message ||
+      '';
+    this.mensajeError.set(
+      detalle ? `${prefijo} (${e?.status ?? 'error'}): ${detalle}` : prefijo
+    );
+    this.scrollAlerta();
+  }
+
+  private limpiarMensajes(): void {
+    this.mensajeExito.set(null);
+    this.mensajeError.set(null);
+  }
+
+  private scrollAlerta(): void {
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      document.querySelector('.alert')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }
 }

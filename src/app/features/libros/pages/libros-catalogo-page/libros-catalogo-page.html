@@ -1,102 +1,194 @@
-<section class="catalogo-page">
+<section class="catalogo-libros-page">
   <header class="page-header">
     <div>
       <h1>Catálogo de libros</h1>
-      <p class="subtitle">Busca por título, autor o ISBN y filtra por biblioteca, categoría o clasificación.</p>
+      <p class="subtitle">Consulta, filtra y administra los libros registrados en el sistema.</p>
     </div>
-    <button type="button" class="btn-secondary" (click)="cargarCatalogo()">Actualizar</button>
+
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarDatosIniciales()">Actualizar</button>
+      @if (puedeGestionarLibros()) {
+        <button type="button" class="btn-primary" (click)="abrirAgregar()">+ Agregar libro</button>
+      }
+    </div>
   </header>
 
-  <div class="filters-panel">
+  @if (mensajeExito()) {
+    <div class="alert alert-success" role="alert">
+      <span>{{ mensajeExito() }}</span>
+      <button type="button" class="alert-close" (click)="mensajeExito.set(null)">×</button>
+    </div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ mensajeError() }}</span>
+      <button type="button" class="alert-close" (click)="mensajeError.set(null)">×</button>
+    </div>
+  }
+
+  <app-modal-dialog
+    [open]="puedeGestionarLibros() && mostrarModal()"
+    [title]="idEditando() != null ? 'Editar libro' : 'Agregar libro'"
+    (closed)="cerrarModal()"
+  >
+    <form [formGroup]="form" (ngSubmit)="guardarLibro()" class="form-grid">
+      <div class="field">
+        <label for="titulo">Título *</label>
+        <input id="titulo" type="text" formControlName="titulo" placeholder="Título del libro" />
+      </div>
+
+      <div class="field">
+        <label for="autor">Autor</label>
+        <input id="autor" type="text" formControlName="autor" placeholder="Autor" />
+      </div>
+
+      <div class="field">
+        <label for="isbn">ISBN *</label>
+        <input id="isbn" type="text" formControlName="isbn" placeholder="ISBN" />
+      </div>
+
+      <div class="field">
+        <label for="anioPublicacion">Año publicación *</label>
+        <input id="anioPublicacion" type="number" formControlName="anioPublicacion" />
+      </div>
+
+      <div class="field">
+        <label for="precioLibro">Precio *</label>
+        <input id="precioLibro" type="number" formControlName="precioLibro" />
+      </div>
+
+      <div class="field">
+        <label for="stock">Stock *</label>
+        <input id="stock" type="number" formControlName="stock" />
+      </div>
+
+      <div class="field">
+        <label for="idBiblioteca">Biblioteca *</label>
+        <select id="idBiblioteca" formControlName="idBiblioteca">
+          <option [value]="0">Selecciona una biblioteca</option>
+          @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
+            <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="idCategoria">Categoría *</label>
+        <select id="idCategoria" formControlName="idCategoria">
+          <option [value]="0">Selecciona una categoría</option>
+          @for (cat of categorias(); track idDeCategoria(cat) ?? cat.nombre) {
+            <option [value]="idDeCategoria(cat)">{{ cat.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="idClasificacion">Clasificación *</label>
+        <select id="idClasificacion" formControlName="idClasificacion">
+          <option [value]="0">Selecciona una clasificación</option>
+          @for (clas of clasificaciones(); track idDeClasificacion(clas) ?? clas.nombre) {
+            <option [value]="idDeClasificacion(clas)">{{ clas.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="estado">Estado *</label>
+        <select id="estado" formControlName="estado">
+          <option value="DISPONIBLE">DISPONIBLE</option>
+          <option value="AGOTADO">AGOTADO</option>
+          <option value="INACTIVO">INACTIVO</option>
+        </select>
+      </div>
+
+      <div class="field field-full">
+        <label for="descripcion">Descripción</label>
+        <textarea id="descripcion" rows="3" formControlName="descripcion"></textarea>
+      </div>
+
+      <div class="form-actions field-full">
+        <button type="button" class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
+  </app-modal-dialog>
+
+  <div class="filters-bar">
     <input
       type="search"
-      class="input-search"
       placeholder="Buscar por título, autor o ISBN..."
       [value]="busqueda()"
       (input)="busqueda.set($any($event.target).value)"
     />
 
-    <select
-      class="filter-select"
-      [value]="bibliotecaIdFiltro()"
-      (change)="bibliotecaIdFiltro.set($any($event.target).value)"
-    >
+    <select [value]="filtroBiblioteca()" (change)="filtroBiblioteca.set($any($event.target).value)">
       <option value="">Todas las bibliotecas</option>
       @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
         <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
       }
     </select>
 
-    <select
-      class="filter-select"
-      [value]="categoriaIdFiltro()"
-      (change)="categoriaIdFiltro.set($any($event.target).value)"
-    >
+    <select [value]="filtroCategoria()" (change)="filtroCategoria.set($any($event.target).value)">
       <option value="">Todas las categorías</option>
-      @for (cat of categorias(); track cat.id ?? cat.idCategoria ?? cat.nombre) {
-        <option [value]="cat.id ?? cat.idCategoria">{{ cat.nombre }}</option>
+      @for (cat of categorias(); track idDeCategoria(cat) ?? cat.nombre) {
+        <option [value]="idDeCategoria(cat)">{{ cat.nombre }}</option>
       }
     </select>
 
-    <select
-      class="filter-select"
-      [value]="clasificacionIdFiltro()"
-      (change)="clasificacionIdFiltro.set($any($event.target).value)"
-    >
+    <select [value]="filtroClasificacion()" (change)="filtroClasificacion.set($any($event.target).value)">
       <option value="">Todas las clasificaciones</option>
-      @for (cla of clasificaciones(); track cla.id ?? cla.idClasificacion ?? cla.nombre) {
-        <option [value]="cla.id ?? cla.idClasificacion">{{ cla.nombre }}</option>
+      @for (clas of clasificaciones(); track idDeClasificacion(clas) ?? clas.nombre) {
+        <option [value]="idDeClasificacion(clas)">{{ clas.nombre }}</option>
       }
     </select>
-
-    @if (busqueda() || bibliotecaIdFiltro() || categoriaIdFiltro() || clasificacionIdFiltro()) {
-      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
-    }
   </div>
 
   @if (cargando()) {
-    <div class="state-box">Cargando catálogo de libros...</div>
-  } @else if (error()) {
-    <div class="state-box state-error">
-      <p>{{ error() }}</p>
-      <button type="button" class="btn-secondary" (click)="cargarCatalogo()">Reintentar</button>
-    </div>
+    <div class="state-box">Cargando libros...</div>
   } @else if (librosFiltrados().length === 0) {
-    <div class="state-box">
-      <p>No se encontraron libros que coincidan con los filtros seleccionados.</p>
-    </div>
+    <div class="state-box">No se encontraron libros.</div>
   } @else {
-    <div class="grid">
+    <div class="cards-grid">
       @for (libro of librosFiltrados(); track libro.idLibro ?? libro.isbn) {
-        <article class="book-card">
+        <article class="libro-card">
           <div class="card-top">
-            <span class="tag-classification">{{ obtenerNombreClasificacion(libro) }}</span>
-            <span
-              class="badge"
-              [class.badge-available]="estaDisponible(libro)"
-              [class.badge-unavailable]="!estaDisponible(libro)"
-            >
-              {{ estaDisponible(libro) ? 'Disponible (' + libro.stock + ')' : 'Agotado' }}
-            </span>
+            <h2>{{ libro.titulo }}</h2>
+            <span class="badge">{{ libro.estado || 'DISPONIBLE' }}</span>
           </div>
 
-          <h2>{{ libro.titulo }}</h2>
           @if (libro.autor) {
-            <p class="author">{{ libro.autor }}</p>
+            <p><strong>Autor:</strong> {{ libro.autor }}</p>
+          }
+          <p><strong>ISBN:</strong> {{ libro.isbn }}</p>
+          <p><strong>Año:</strong> {{ libro.anioPublicacion }}</p>
+          <p><strong>Precio:</strong> {{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
+          <p><strong>Stock:</strong> {{ libro.stock }}</p>
+          @if (libro.nombreBiblioteca) {
+            <p><strong>Biblioteca:</strong> {{ libro.nombreBiblioteca }}</p>
+          }
+          @if (libro.nombreCategoria) {
+            <p><strong>Categoría:</strong> {{ libro.nombreCategoria }}</p>
+          }
+          @if (libro.nombreClasificacion) {
+            <p><strong>Clasificación:</strong> {{ libro.nombreClasificacion }}</p>
           }
 
-          <p class="meta"><strong>Categoría:</strong> {{ obtenerNombreCategoria(libro) }}</p>
-          <p class="meta"><strong>Biblioteca:</strong> {{ obtenerNombreBiblioteca(libro) }}</p>
-          <p class="meta"><strong>ISBN:</strong> {{ libro.isbn }} · <strong>Año:</strong> {{ libro.anioPublicacion }}</p>
-          <p class="price">{{ libro.precioLibro | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
+          <div class="card-footer">
+            <a [routerLink]="['/libros', libro.idLibro]" class="link-detail">Ver detalle →</a>
 
-          @if (libro.idLibro) {
-            <div class="card-footer">
-              <a [routerLink]="['/libros', libro.idLibro]" class="link-detail">
-                Ver detalle →
-              </a>
-            </div>
-          }
+            @if (puedeGestionarLibros()) {
+              <div class="admin-actions">
+                <button type="button" class="btn-mini" (click)="abrirEditar(libro)">Editar</button>
+                <button type="button" class="btn-mini" (click)="sumarStock(libro)">+1 Stock</button>
+                <button type="button" class="btn-mini btn-danger" (click)="eliminarLibro(libro)">
+                  Eliminar
+                </button>
+              </div>
+            }
+          </div>
         </article>
       }
     </div>

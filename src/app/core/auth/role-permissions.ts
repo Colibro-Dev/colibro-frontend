@@ -48,7 +48,7 @@ export function normalizarRolColibro(rawRol?: string | null): RolColibro {
     limpio === 'FUNCIONARIO' ||
     limpio === 'USUARIO'
   ) {
-    return limpio === 'ADMIN_GENERAL' ? 'ADMINISTRADOR_GENERAL' : limpio;
+    return limpio as RolColibro;
   }
   return '';
 }
