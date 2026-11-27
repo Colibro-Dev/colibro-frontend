@@ -4,8 +4,93 @@
       <h1>Bibliotecas</h1>
       <p class="subtitle">Consulta las bibliotecas registradas y filtra por nombre, dirección o ciudad.</p>
     </div>
-    <button type="button" class="btn-secondary" (click)="cargarBibliotecas()">Actualizar</button>
+
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarBibliotecas()">Actualizar</button>
+      @if (esAdminGeneral()) {
+        <button type="button" class="btn-primary" (click)="abrirAgregar()">+ Agregar biblioteca</button>
+      }
+    </div>
   </header>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-error">{{ mensajeError() }}</div>
+  }
+
+  <app-modal-dialog
+    [open]="esAdminGeneral() && mostrarModal()"
+    [title]="idEditando() != null ? 'Editar biblioteca' : 'Agregar biblioteca'"
+    (closed)="cerrarModal()"
+  >
+    <form [formGroup]="form" (ngSubmit)="guardarBiblioteca()" class="form-grid">
+      <div class="field">
+        <label for="nombre">Nombre *</label>
+        <input id="nombre" type="text" formControlName="nombre" placeholder="Nombre de la biblioteca" />
+        @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+          <span class="field-error">El nombre es obligatorio.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ciudad">Ciudad *</label>
+        <input id="ciudad" type="text" formControlName="ciudad" placeholder="Ej. Armenia" />
+        @if (form.controls.ciudad.touched && form.controls.ciudad.invalid) {
+          <span class="field-error">La ciudad es obligatoria.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="direccion">Dirección *</label>
+        <input id="direccion" type="text" formControlName="direccion" placeholder="Calle / Carrera..." />
+        @if (form.controls.direccion.touched && form.controls.direccion.invalid) {
+          <span class="field-error">La dirección es obligatoria.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="horario">Horario *</label>
+        <input id="horario" type="text" formControlName="horario" placeholder="Ej. Lunes a Viernes 8:00 AM - 6:00 PM" />
+        @if (form.controls.horario.touched && form.controls.horario.invalid) {
+          <span class="field-error">El horario es obligatorio.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="telefono">Teléfono *</label>
+        <input id="telefono" type="text" formControlName="telefono" placeholder="Ej. 3001234567" />
+        @if (form.controls.telefono.touched && form.controls.telefono.invalid) {
+          <span class="field-error">El teléfono es obligatorio.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="correo">Correo *</label>
+        <input id="correo" type="email" formControlName="correo" placeholder="biblioteca@colibro.edu.co" />
+        @if (form.controls.correo.touched && form.controls.correo.invalid) {
+          <span class="field-error">Ingresa un correo electrónico válido.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="estado">Estado *</label>
+        <select id="estado" formControlName="estado">
+          <option value="ACTIVO">ACTIVO</option>
+          <option value="INACTIVO">INACTIVO</option>
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
+  </app-modal-dialog>
 
   <div class="filters-bar">
     <input
@@ -17,59 +102,59 @@
     />
 
     <select
-      class="select-city"
-      [value]="ciudadSeleccionada()"
-      (change)="ciudadSeleccionada.set($any($event.target).value)"
+      class="select-ciudad"
+      [value]="ciudadFiltro()"
+      (change)="ciudadFiltro.set($any($event.target).value)"
     >
       <option value="">Todas las ciudades</option>
       @for (ciudad of ciudadesDisponibles(); track ciudad) {
         <option [value]="ciudad">{{ ciudad }}</option>
       }
     </select>
-
-    @if (busqueda() || ciudadSeleccionada()) {
-      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
-    }
   </div>
 
   @if (cargando()) {
     <div class="state-box">Cargando bibliotecas...</div>
-  } @else if (error()) {
-    <div class="state-box state-error">
-      <p>{{ error() }}</p>
-      <button type="button" class="btn-secondary" (click)="cargarBibliotecas()">Reintentar</button>
-    </div>
   } @else if (bibliotecasFiltradas().length === 0) {
-    <div class="state-box">
-      <p>No se encontraron bibliotecas con los filtros seleccionados.</p>
-    </div>
+    <div class="state-box">No se encontraron bibliotecas.</div>
   } @else {
-    <div class="grid">
+    <div class="cards-grid">
       @for (bib of bibliotecasFiltradas(); track bib.idBiblioteca ?? bib.nombre) {
-        <article class="card">
+        <article class="bib-card">
           <div class="card-top">
             <h2>{{ bib.nombre }}</h2>
             <span
               class="badge"
-              [class.badge-active]="(bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' || (bib.estado || '').toUpperCase() === 'ACTIVA'"
-              [class.badge-inactive]="(bib.estado || '').toUpperCase() === 'INACTIVO' || (bib.estado || '').toUpperCase() === 'INACTIVA'"
+              [class.badge-active]="(bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO'"
+              [class.badge-inactive]="(bib.estado || '').toUpperCase() === 'INACTIVO'"
             >
               {{ bib.estado || 'ACTIVO' }}
             </span>
           </div>
 
-          <p class="meta"><strong>Ciudad:</strong> {{ bib.ciudad }}</p>
-          <p class="meta"><strong>Dirección:</strong> {{ bib.direccion }}</p>
-          <p class="meta"><strong>Horario:</strong> {{ bib.horario }}</p>
-          <p class="meta"><strong>Teléfono:</strong> {{ bib.telefono }}</p>
-
-          @if (bib.idBiblioteca) {
-            <div class="card-footer">
-              <a [routerLink]="['/bibliotecas', bib.idBiblioteca]" class="link-detail">
-                Ver detalle →
-              </a>
-            </div>
+          <p><strong>Ciudad:</strong> {{ bib.ciudad }}</p>
+          <p><strong>Dirección:</strong> {{ bib.direccion }}</p>
+          <p><strong>Horario:</strong> {{ bib.horario }}</p>
+          <p><strong>Teléfono:</strong> {{ bib.telefono }}</p>
+          @if (bib.correo) {
+            <p><strong>Correo:</strong> {{ bib.correo }}</p>
           }
+
+          <div class="card-footer">
+            <a [routerLink]="['/bibliotecas', bib.idBiblioteca]" class="link-detail">Ver detalle →</a>
+
+            @if (esAdminGeneral()) {
+              <div class="admin-actions">
+                <button type="button" class="btn-mini" (click)="abrirEditar(bib)">Editar</button>
+                <button type="button" class="btn-mini btn-warn" (click)="alternarEstado(bib)">
+                  {{ (bib.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' ? 'Inactivar' : 'Activar' }}
+                </button>
+                <button type="button" class="btn-mini btn-danger" (click)="eliminarBiblioteca(bib)">
+                  Eliminar
+                </button>
+              </div>
+            }
+          </div>
         </article>
       }
     </div>
