@@ -1,62 +1,55 @@
-<section class="detail-page">
-  <div class="top-actions">
+<section class="biblioteca-detail-page">
+  <div class="top-nav">
     <a routerLink="/bibliotecas" class="back-link">← Volver a bibliotecas</a>
   </div>
 
   @if (cargando()) {
-    <div class="state-box">Cargando perfil de la biblioteca...</div>
+    <div class="state-box">Cargando información de la biblioteca...</div>
   } @else if (error()) {
-    <div class="state-box state-error">
-      <p>{{ error() }}</p>
-      <a routerLink="/bibliotecas" class="btn-secondary">Ir al listado</a>
+    <div class="alert alert-error" role="alert">
+      <span>{{ error() }}</span>
     </div>
   } @else if (biblioteca(); as bib) {
-    <article class="profile-card">
-      <div class="profile-header">
+    <article class="detail-card">
+      <div class="detail-header">
         <div>
-          <span class="eyebrow">PERFIL DE BIBLIOTECA</span>
+          <p class="eyebrow">PERFIL DE BIBLIOTECA</p>
           <h1>{{ bib.nombre }}</h1>
         </div>
-        <span
-          class="badge"
-          [class.badge-active]="(bib.estado || 'ACTIVO') === 'ACTIVO'"
-          [class.badge-inactive]="bib.estado === 'INACTIVO'"
-        >
-          {{ bib.estado || 'ACTIVO' }}
-        </span>
+        <span class="badge">{{ bib.estado || 'ACTIVO' }}</span>
       </div>
 
       <div class="info-grid">
-        <div class="info-item">
-          <span class="label">Ciudad</span>
-          <span class="value">{{ bib.ciudad }}</span>
+        <div class="info-box">
+          <span class="info-label">Ciudad</span>
+          <strong>{{ bib.ciudad || 'No registrada' }}</strong>
         </div>
-        <div class="info-item">
-          <span class="label">Dirección</span>
-          <span class="value">{{ bib.direccion }}</span>
+
+        <div class="info-box">
+          <span class="info-label">Dirección</span>
+          <strong>{{ bib.direccion || 'No registrada' }}</strong>
         </div>
-        <div class="info-item">
-          <span class="label">Horario</span>
-          <span class="value">{{ bib.horario }}</span>
+
+        <div class="info-box">
+          <span class="info-label">Horario</span>
+          <strong>{{ bib.horario || 'No registrado' }}</strong>
         </div>
-        <div class="info-item">
-          <span class="label">Teléfono</span>
-          <span class="value">{{ bib.telefono }}</span>
+
+        <div class="info-box">
+          <span class="info-label">Teléfono</span>
+          <strong>{{ bib.telefono || 'No registrado' }}</strong>
         </div>
-        <div class="info-item">
-          <span class="label">Correo electrónico</span>
-          <span class="value">{{ bib.correo }}</span>
+
+        <div class="info-box">
+          <span class="info-label">Correo electrónico</span>
+          <strong>{{ bib.correo || 'No registrado' }}</strong>
         </div>
       </div>
 
-      <div class="profile-footer">
-        <a
-          [routerLink]="['/libros']"
-          [queryParams]="{ bibliotecaId: bib.idBiblioteca }"
-          class="btn-primary"
-        >
+      <div class="detail-actions">
+        <button type="button" class="btn-primary" (click)="verCatalogoBiblioteca()">
           Ver catálogo de esta biblioteca
-        </a>
+        </button>
       </div>
     </article>
   }

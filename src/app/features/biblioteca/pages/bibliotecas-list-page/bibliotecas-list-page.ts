@@ -26,7 +26,6 @@ export class BibliotecasListPage implements OnInit {
   mostrarModal = signal<boolean>(false);
   idEditando = signal<number | null>(null);
 
-  // Confirmación antes de pasar una biblioteca a INACTIVO
   bibliotecaAInactivar = signal<Biblioteca | null>(null);
 
   busqueda = signal<string>('');
@@ -194,29 +193,6 @@ export class BibliotecasListPage implements OnInit {
   alternarEstado(bib: Biblioteca): void {
     if (!this.esAdminGeneral()) return;
 
-    const estadoActual = (bib.estado || 'ACTIVO').trim().toUpperCase();
-    if (estadoActual === 'ACTIVO') {
-      this.bibliotecaAInactivar.set(bib);
-      return;
-    }
-
-    this.ejecutarCambioEstado(bib, 'ACTIVO');
-  }
-
-  cancelarInactivar(): void {
-    this.bibliotecaAInactivar.set(null);
-  }
-
-  confirmarInactivar(): void {
-    const bib = this.bibliotecaAInactivar();
-    if (!bib) return;
-    this.bibliotecaAInactivar.set(null);
-    this.ejecutarCambioEstado(bib, 'INACTIVO');
-  }
-
-  private ejecutarCambioEstado(bib: Biblioteca, nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
-    if (!this.esAdminGeneral()) return;
-
     const rawId =
       bib.idBiblioteca ??
       (bib as unknown as Record<string, unknown>)['id'] ??
@@ -233,6 +209,9 @@ export class BibliotecasListPage implements OnInit {
 
     this.limpiarMensajes();
     this.cambiandoEstadoId.set(id);
+
+    const estadoActual = (bib.estado || 'ACTIVO').trim().toUpperCase();
+    const nuevoEstado: 'ACTIVO' | 'INACTIVO' = estadoActual === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
     this.bibliotecaService.cambiarEstado(id, nuevoEstado).subscribe({
       next: (resp) => {
@@ -254,11 +233,7 @@ export class BibliotecasListPage implements OnInit {
         );
 
         this.tipoAlerta.set(estadoFinal === 'INACTIVO' ? 'deleted' : 'success');
-        this.mensajeExito.set(
-          estadoFinal === 'INACTIVO'
-            ? `Estado inactivo: "${bib.nombre}" pasó a INACTIVO.`
-            : `Estado de "${bib.nombre}" cambiado a ${estadoFinal}.`
-        );
+        this.mensajeExito.set(`Estado de "${bib.nombre}" cambiado a ${estadoFinal}.`);
       },
       error: (err) => {
         this.cambiandoEstadoId.set(null);
@@ -271,6 +246,17 @@ export class BibliotecasListPage implements OnInit {
         this.mensajeError.set(`Error al cambiar estado (${err?.status ?? 'sin estado'}): ${detalle}`);
       }
     });
+  }
+
+  cancelarInactivar(): void {
+    this.bibliotecaAInactivar.set(null);
+  }
+
+  confirmarInactivar(): void {
+    const bib = this.bibliotecaAInactivar();
+    if (!bib) return;
+    this.bibliotecaAInactivar.set(null);
+    this.alternarEstado(bib);
   }
 
   private limpiarMensajes(): void {

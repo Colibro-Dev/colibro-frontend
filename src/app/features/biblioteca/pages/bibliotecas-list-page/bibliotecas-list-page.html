@@ -164,5 +164,21 @@
         </article>
       }
     </div>
+
+    <app-modal-dialog
+  [open]="esAdminGeneral() && bibliotecaAInactivar() != null"
+  title="Confirmar estado inactivo"
+  (closed)="cancelarInactivar()"
+>
+  @if (bibliotecaAInactivar(); as bib) {
+    <div class="confirm-box">
+      <p>¿Estás seguro de que deseas poner en estado <strong>INACTIVO</strong> la biblioteca <strong>"{{ bib.nombre }}"</strong>?</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-secondary" (click)="cancelarInactivar()">Cancelar</button>
+        <button type="button" class="btn-danger" (click)="confirmarInactivar()">Sí, poner inactivo</button>
+      </div>
+    </div>
+  }
+</app-modal-dialog>
   }
 </section>

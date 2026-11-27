@@ -2,7 +2,13 @@
   <header class="page-header">
     <div>
       <h1>Catálogo de libros</h1>
-      <p class="subtitle">Consulta, filtra y administra los libros registrados en el sistema.</p>
+      <p class="subtitle">
+        @if (nombreBibliotecaActiva()) {
+          Consultando librería: <strong>{{ nombreBibliotecaActiva() }}</strong>.
+        } @else {
+          Consulta, filtra y administra los libros registrados en el sistema.
+        }
+      </p>
     </div>
 
     <div class="header-actions">
@@ -89,8 +95,8 @@
         <label for="idBiblioteca">Biblioteca *</label>
         <select id="idBiblioteca" formControlName="idBiblioteca">
           <option [value]="0">Selecciona una biblioteca</option>
-          @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
-            <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+          @for (bib of bibliotecas(); track idDeBiblioteca(bib) || bib.nombre) {
+            <option [value]="idDeBiblioteca(bib)">{{ bib.nombre }}</option>
           }
         </select>
       </div>
@@ -170,10 +176,15 @@
       (change)="busqueda.set($any($event.target).value)"
     />
 
-    <select [value]="filtroBiblioteca()" (change)="filtroBiblioteca.set($any($event.target).value)">
-      <option value="">Todas las bibliotecas</option>
-      @for (bib of bibliotecas(); track bib.idBiblioteca ?? bib.nombre) {
-        <option [value]="bib.idBiblioteca">{{ bib.nombre }}</option>
+    <select
+      [value]="filtroBiblioteca()"
+      (change)="onFiltroBibliotecaChange($any($event.target).value)"
+    >
+      <option value="">
+        {{ nombreBibliotecaActiva() ? '' + nombreBibliotecaActiva() : 'Todas las bibliotecas' }}
+      </option>
+      @for (bib of bibliotecas(); track idDeBiblioteca(bib) || bib.nombre) {
+        <option [value]="idDeBiblioteca(bib)">{{ bib.nombre }}</option>
       }
     </select>
 
@@ -191,10 +202,23 @@
       }
     </select>
 
-    @if (busqueda() || filtroBiblioteca() || filtroCategoria() || filtroClasificacion()) {
+    @if (
+      busqueda() ||
+      filtroBiblioteca() ||
+      filtroNombreBiblioteca() ||
+      filtroCategoria() ||
+      filtroClasificacion()
+    ) {
       <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
     }
   </div>
+
+  @if (nombreBibliotecaActiva()) {
+    <div class="active-filter-banner">
+      <span>Consultando librería: <strong>{{ nombreBibliotecaActiva() }}</strong></span>
+      <button type="button" class="btn-secondary" (click)="limpiarFiltros()">Mostrar todo el catalogo</button>
+    </div>
+  }
 
   @if (cargando()) {
     <div class="state-box">Cargando libros...</div>

@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
 import { Biblioteca } from '../../../../core/models/biblioteca.model';
 
@@ -13,6 +13,7 @@ import { Biblioteca } from '../../../../core/models/biblioteca.model';
 })
 export class BibliotecaDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly bibliotecaService = inject(BibliotecaService);
 
   biblioteca = signal<Biblioteca | null>(null);
@@ -45,5 +46,28 @@ export class BibliotecaDetailPage implements OnInit {
         this.cargando.set(false);
       }
     });
+  }
+
+  verCatalogoBiblioteca(): void {
+    const bib = this.biblioteca();
+    if (!bib) {
+      this.router.navigate(['/libros']);
+      return;
+    }
+
+    const raw = bib as unknown as Record<string, unknown>;
+    const id = bib.idBiblioteca ?? raw['id'] ?? raw['id_biblioteca'];
+
+    if (id != null && !Number.isNaN(Number(id)) && Number(id) > 0) {
+      this.router.navigate(['/libros'], {
+        queryParams: { biblioteca: String(Number(id)) }
+      });
+    } else if (bib.nombre?.trim()) {
+      this.router.navigate(['/libros'], {
+        queryParams: { nombreBiblioteca: bib.nombre.trim() }
+      });
+    } else {
+      this.router.navigate(['/libros']);
+    }
   }
 }

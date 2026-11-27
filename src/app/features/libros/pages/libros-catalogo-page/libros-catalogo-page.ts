@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LibroService } from '../../../../core/services/libro.service';
 import { BibliotecaService } from '../../../../core/services/biblioteca.service';
 import { CatalogoService } from '../../../../core/services/catalogo.service';
@@ -19,6 +19,8 @@ import { ModalDialogComponent } from '../../../../shared/ui/molecules/modal-dial
 })
 export class LibrosCatalogoPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly libroService = inject(LibroService);
   private readonly bibliotecaService = inject(BibliotecaService);
   private readonly catalogoService = inject(CatalogoService);
@@ -41,15 +43,41 @@ export class LibrosCatalogoPage implements OnInit {
 
   busqueda = signal<string>('');
   filtroBiblioteca = signal<string>('');
+  filtroNombreBiblioteca = signal<string>('');
   filtroCategoria = signal<string>('');
   filtroClasificacion = signal<string>('');
 
   mensajeExito = signal<string | null>(null);
   mensajeError = signal<string | null>(null);
 
+  libroAEliminar = signal<Libro | null>(null);
+  eliminandoLibro = signal<boolean>(false);
+  tipoAlerta = signal<'success' | 'error' | 'deleted'>('success');
+
+  readonly nombreBibliotecaActiva = computed(() => {
+    const nombreDirecto = this.filtroNombreBiblioteca().trim();
+    if (nombreDirecto) return nombreDirecto;
+
+    const bibId = String(this.filtroBiblioteca() ?? '').trim();
+    if (!bibId) return '';
+
+    const encontrada = this.bibliotecas().find((b) => this.idDeBiblioteca(b) === bibId);
+    if (encontrada?.nombre?.trim()) {
+      return encontrada.nombre.trim();
+    }
+
+    const libroConBib = this.libros().find((l) => this.extraerIdBibliotecaLibro(l) === bibId);
+    if (libroConBib?.nombreBiblioteca?.trim()) {
+      return libroConBib.nombreBiblioteca.trim();
+    }
+
+    return `Biblioteca #${bibId}`;
+  });
+
   readonly librosFiltrados = computed(() => {
     const texto = this.normalizarTexto(this.busqueda());
     const bibId = String(this.filtroBiblioteca() ?? '').trim();
+    const nombreBibFiltro = this.normalizarTexto(this.filtroNombreBiblioteca());
     const catId = String(this.filtroCategoria() ?? '').trim();
     const clasId = String(this.filtroClasificacion() ?? '').trim();
 
@@ -70,9 +98,27 @@ export class LibrosCatalogoPage implements OnInit {
         categoriaNombre.includes(texto) ||
         clasificacionNombre.includes(texto);
 
-      const coincideBib = !bibId || String(libro.idBiblioteca ?? '') === bibId;
-      const coincideCat = !catId || String(libro.idCategoria ?? '') === catId;
-      const coincideClas = !clasId || String(libro.idClasificacion ?? '') === clasId;
+      const libroBibId = this.extraerIdBibliotecaLibro(libro);
+      const coincideBib =
+        (!bibId || libroBibId === bibId) &&
+        (!nombreBibFiltro || bibliotecaNombre === nombreBibFiltro);
+
+      const libroCatId = String(
+        libro.idCategoria ??
+          (libro as unknown as Record<string, unknown>)['categoriaId'] ??
+          (libro as unknown as Record<string, unknown>)['id_categoria'] ??
+          ''
+      ).trim();
+
+      const libroClasId = String(
+        libro.idClasificacion ??
+          (libro as unknown as Record<string, unknown>)['clasificacionId'] ??
+          (libro as unknown as Record<string, unknown>)['id_clasificacion'] ??
+          ''
+      ).trim();
+
+      const coincideCat = !catId || libroCatId === catId;
+      const coincideClas = !clasId || libroClasId === clasId;
 
       return coincideTexto && coincideBib && coincideCat && coincideClas;
     });
@@ -93,7 +139,40 @@ export class LibrosCatalogoPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.aplicarQueryParams(this.route.snapshot.queryParamMap);
+
+    this.route.queryParamMap.subscribe((params) => {
+      this.aplicarQueryParams(params);
+    });
+
     this.cargarDatosIniciales();
+  }
+
+  private aplicarQueryParams(params: { get(key: string): string | null }): void {
+    const bibParam = params.get('biblioteca') ?? params.get('idBiblioteca');
+    if (bibParam && bibParam.trim() !== '') {
+      this.filtroBiblioteca.set(bibParam.trim());
+    }
+
+    const nombreBibParam = params.get('nombreBiblioteca');
+    if (nombreBibParam && nombreBibParam.trim() !== '') {
+      this.filtroNombreBiblioteca.set(nombreBibParam.trim());
+    }
+  }
+
+  onFiltroBibliotecaChange(valor: string): void {
+    const limpio = String(valor ?? '').trim();
+    this.filtroBiblioteca.set(limpio);
+    this.filtroNombreBiblioteca.set('');
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        biblioteca: limpio ? limpio : null,
+        idBiblioteca: null,
+        nombreBiblioteca: null
+      },
+      queryParamsHandling: 'merge'
+    });
   }
 
   cargarDatosIniciales(): void {
@@ -112,7 +191,18 @@ export class LibrosCatalogoPage implements OnInit {
     });
 
     this.bibliotecaService.listarTodas().subscribe({
-      next: (bibs) => this.bibliotecas.set(bibs ?? []),
+      next: (bibs) => {
+        const lista = bibs ?? [];
+        this.bibliotecas.set(lista);
+
+        if (!this.filtroBiblioteca() && this.filtroNombreBiblioteca()) {
+          const objetivo = this.normalizarTexto(this.filtroNombreBiblioteca());
+          const encontrada = lista.find((b) => this.normalizarTexto(b.nombre) === objetivo);
+          if (encontrada) {
+            this.filtroBiblioteca.set(this.idDeBiblioteca(encontrada));
+          }
+        }
+      },
       error: () => {}
     });
 
@@ -138,8 +228,14 @@ export class LibrosCatalogoPage implements OnInit {
   limpiarFiltros(): void {
     this.busqueda.set('');
     this.filtroBiblioteca.set('');
+    this.filtroNombreBiblioteca.set('');
     this.filtroCategoria.set('');
     this.filtroClasificacion.set('');
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { biblioteca: null, idBiblioteca: null, nombreBiblioteca: null },
+      queryParamsHandling: 'merge'
+    });
   }
 
   abrirAgregar(): void {
@@ -147,7 +243,9 @@ export class LibrosCatalogoPage implements OnInit {
     this.limpiarMensajes();
     this.idEditando.set(null);
 
-    const primeraBib = this.bibliotecas()[0]?.idBiblioteca ?? 0;
+    const bibFiltrada = Number(this.filtroBiblioteca());
+    const primeraBib =
+      bibFiltrada > 0 ? bibFiltrada : (this.bibliotecas()[0]?.idBiblioteca ?? 0);
     const primeraCat = this.idDeCategoria(this.categorias()[0]) ?? 0;
     const primeraClas = this.idDeClasificacion(this.clasificaciones()[0]) ?? 0;
 
@@ -168,12 +266,20 @@ export class LibrosCatalogoPage implements OnInit {
     this.mostrarModal.set(true);
   }
 
+  idDeBiblioteca(bib: Biblioteca): string {
+    const raw = bib as unknown as Record<string, unknown>;
+    const id = bib.idBiblioteca ?? raw['id'] ?? raw['id_biblioteca'] ?? '';
+    return String(id ?? '').trim();
+  }
+
   obtenerNombreBiblioteca(libro: Libro): string {
     if (libro.nombreBiblioteca?.trim()) {
       return libro.nombreBiblioteca.trim();
     }
-    const id = Number(libro.idBiblioteca);
-    const encontrada = this.bibliotecas().find((b) => Number(b.idBiblioteca) === id);
+    const id = Number(this.extraerIdBibliotecaLibro(libro));
+    const encontrada = this.bibliotecas().find(
+      (b) => Number(b.idBiblioteca ?? (b as unknown as Record<string, unknown>)['id']) === id
+    );
     return encontrada?.nombre || (id ? `Biblioteca #${id}` : 'Sin biblioteca');
   }
 
@@ -208,7 +314,7 @@ export class LibrosCatalogoPage implements OnInit {
       precioLibro: Math.max(0, Number(libro.precioLibro ?? 0)),
       stock: Math.max(0, Number(libro.stock ?? 0)),
       estado: (libro.estado || 'DISPONIBLE').toUpperCase(),
-      idBiblioteca: Number(libro.idBiblioteca ?? 0),
+      idBiblioteca: Number(this.extraerIdBibliotecaLibro(libro) || 0),
       idCategoria: Number(libro.idCategoria ?? 0),
       idClasificacion: Number(libro.idClasificacion ?? 0),
       descripcion: libro.descripcion ?? ''
@@ -259,6 +365,7 @@ export class LibrosCatalogoPage implements OnInit {
         this.guardando.set(false);
         this.mostrarModal.set(false);
         this.idEditando.set(null);
+        this.tipoAlerta.set('success');
         this.mostrarExito(
           id != null ? 'Libro actualizado correctamente.' : 'Libro agregado al catálogo.'
         );
@@ -284,6 +391,7 @@ export class LibrosCatalogoPage implements OnInit {
             Number(item.idLibro) === id ? { ...item, ...(actualizado ?? {}), stock: nuevoStock } : item
           )
         );
+        this.tipoAlerta.set('success');
         this.mostrarExito(`Stock de "${libro.titulo}" actualizado a ${nuevoStock}.`);
       },
       error: (err) => {
@@ -291,10 +399,6 @@ export class LibrosCatalogoPage implements OnInit {
       }
     });
   }
-
-libroAEliminar = signal<Libro | null>(null);
-  eliminandoLibro = signal<boolean>(false);
-  tipoAlerta = signal<'success' | 'error' | 'deleted'>('success');
 
   solicitarEliminarLibro(libro: Libro): void {
     if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
@@ -336,6 +440,22 @@ libroAEliminar = signal<Libro | null>(null);
 
   idDeClasificacion(item?: CatalogoItem): number | undefined {
     return item?.id ?? item?.idClasificacion;
+  }
+
+  private extraerIdBibliotecaLibro(libro: Libro): string {
+    const raw = libro as unknown as Record<string, unknown>;
+    const bibObj = raw['biblioteca'] as Record<string, unknown> | undefined;
+
+    const candidato =
+      libro.idBiblioteca ??
+      raw['bibliotecaId'] ??
+      raw['id_biblioteca'] ??
+      bibObj?.['idBiblioteca'] ??
+      bibObj?.['id'] ??
+      bibObj?.['id_biblioteca'] ??
+      '';
+
+    return String(candidato ?? '').trim();
   }
 
   private normalizarTexto(valor?: string | number | null): string {
