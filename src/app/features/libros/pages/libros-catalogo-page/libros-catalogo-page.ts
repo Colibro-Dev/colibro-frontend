@@ -292,17 +292,39 @@ export class LibrosCatalogoPage implements OnInit {
     });
   }
 
-  eliminarLibro(libro: Libro): void {
+libroAEliminar = signal<Libro | null>(null);
+  eliminandoLibro = signal<boolean>(false);
+  tipoAlerta = signal<'success' | 'error' | 'deleted'>('success');
+
+  solicitarEliminarLibro(libro: Libro): void {
     if (!this.puedeGestionarLibros() || libro.idLibro == null) return;
+    this.libroAEliminar.set(libro);
+  }
+
+  cancelarEliminarLibro(): void {
+    this.libroAEliminar.set(null);
+  }
+
+  confirmarEliminarLibro(): void {
+    const libro = this.libroAEliminar();
+    if (!this.puedeGestionarLibros() || !libro || libro.idLibro == null) return;
+
     const id = Number(libro.idLibro);
+    this.eliminandoLibro.set(true);
     this.limpiarMensajes();
 
     this.libroService.eliminarLibro(id).subscribe({
       next: () => {
+        this.eliminandoLibro.set(false);
+        this.libroAEliminar.set(null);
         this.libros.update((lista) => lista.filter((item) => Number(item.idLibro) !== id));
-        this.mostrarExito(`Libro "${libro.titulo}" eliminado.`);
+        this.tipoAlerta.set('deleted');
+        this.mostrarExito(`Estado eliminado: libro "${libro.titulo}" eliminado.`);
       },
       error: (err) => {
+        this.eliminandoLibro.set(false);
+        this.libroAEliminar.set(null);
+        this.tipoAlerta.set('error');
         this.mostrarError(`No se pudo eliminar "${libro.titulo}".`, err);
       }
     });

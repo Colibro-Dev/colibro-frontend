@@ -5,10 +5,14 @@
       <span>Colibro</span>
     </a>
 
-    <nav class="nav-links" aria-label="Navegación pública">
+    <nav class="nav-links" aria-label="Navegación principal">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
       <a routerLink="/bibliotecas" routerLinkActive="active">Bibliotecas</a>
       <a routerLink="/libros" routerLinkActive="active">Catálogo</a>
+
+      @if (puedeGestionarCatalogos()) {
+        <a routerLink="/admin/catalogos" routerLinkActive="active">Categorías y Clasificaciones</a>
+      }
     </nav>
   </header>
 

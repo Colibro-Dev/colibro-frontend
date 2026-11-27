@@ -13,6 +13,7 @@ import { VentaCreatePage } from './features/ventas/pages/venta-create-page/venta
 import { UsuariosPage } from './features/usuarios/pages/usuarios-page/usuarios-page';
 import { PersonalAdminPage } from './features/personal/pages/personal-admin-page/personal-admin-page';
 
+
 export const routes: Routes = [
   { path: '', component: InicioPage },
   { path: 'bibliotecas', component: BibliotecasListPage },
@@ -27,5 +28,6 @@ export const routes: Routes = [
   { path: 'ventas/nueva', component: VentaCreatePage },
   { path: 'usuarios', component: UsuariosPage },
   { path: 'admin/personal', component: PersonalAdminPage },
+  { path: 'admin/catalogos', component: CatalogosAdminPage },
   { path: '**', redirectTo: '' }
 ];

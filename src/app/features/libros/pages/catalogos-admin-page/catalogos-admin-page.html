@@ -1,112 +1,175 @@
 <section class="catalogos-page">
   <header class="page-header">
     <div>
-      <span class="eyebrow">TAXONOMÍA Y ETIQUETAS</span>
+      <p class="eyebrow">TAXONOMÍA Y ETIQUETAS</p>
       <h1>Categorías y Clasificaciones</h1>
       <p class="subtitle">Administra las categorías temáticas y las clasificaciones utilizadas en el catálogo de libros.</p>
     </div>
     <button type="button" class="btn-secondary" (click)="cargarCatalogos()">Actualizar</button>
   </header>
 
-  @if (mensajeExito()) {
-    <div class="alert alert-success">{{ mensajeExito() }}</div>
+  @if (mensajeAlerta()) {
+    <div
+      class="alert"
+      [class.alert-success]="tipoAlerta() === 'success'"
+      [class.alert-error]="tipoAlerta() === 'error'"
+      [class.alert-deleted]="tipoAlerta() === 'deleted'"
+      role="alert"
+    >
+      <span>{{ mensajeAlerta() }}</span>
+      <button type="button" class="alert-close" (click)="limpiarAlerta()">×</button>
+    </div>
   }
 
-  @if (mensajeError()) {
-    <div class="alert alert-error">{{ mensajeError() }}</div>
+  <app-modal-dialog
+    [open]="puedeGestionarCatalogos() && mostrarModalForm()"
+    [title]="tituloModalForm()"
+    (closed)="cerrarModalForm()"
+  >
+    <form [formGroup]="form" (ngSubmit)="guardarModal()" class="stack-form">
+      <div class="field">
+        <label for="catClasNombre">Nombre *</label>
+        <input
+          id="catClasNombre"
+          type="text"
+          formControlName="nombre"
+          [placeholder]="
+            tipoModalForm() === 'categoria'
+              ? 'Ej. Literatura, Ciencia...'
+              : 'Ej. Pública, Académica, Infantil...'
+          "
+        />
+      </div>
+
+      <div class="field">
+        <label for="catClasDescripcion">Descripción</label>
+        <input
+          id="catClasDescripcion"
+          type="text"
+          formControlName="descripcion"
+          placeholder="Descripción breve (opcional)"
+        />
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="cerrarModalForm()">Cancelar</button>
+        <button type="submit" class="btn-primary" [disabled]="guardandoModal()">
+          {{ guardandoModal() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
+  </app-modal-dialog>
+
+  <app-modal-dialog
+    [open]="puedeGestionarCatalogos() && confirmacionPendiente() != null"
+    title="Confirmar eliminación"
+    (closed)="cancelarEliminar()"
+  >
+    @if (confirmacionPendiente(); as pendiente) {
+      <div class="confirm-box">
+        <p>
+          ¿Estás seguro de que deseas eliminar
+          {{ pendiente.tipo === 'categoria' ? 'la categoría' : 'la clasificación' }}
+          <strong>"{{ pendiente.item.nombre }}"</strong>?
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-secondary" (click)="cancelarEliminar()">Cancelar</button>
+          <button
+            type="button"
+            class="btn-danger-sm"
+            [disabled]="eliminando()"
+            (click)="confirmarEliminar()"
+          >
+            {{ eliminando() ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </div>
+    }
+  </app-modal-dialog>
+
+  @if (cargando()) {
+    <div class="state-box">Cargando catálogos...</div>
+  } @else {
+    <div class="catalogos-grid">
+      <article class="catalogo-card">
+        <div class="card-header-row">
+          <h2>Categorías</h2>
+          @if (puedeGestionarCatalogos()) {
+            <button type="button" class="btn-primary" (click)="abrirModalCrear('categoria')">
+              + Agregar categoría
+            </button>
+          }
+        </div>
+
+        @if (categorias().length === 0) {
+          <p class="empty-text">No hay categorías registradas.</p>
+        } @else {
+          <ul class="items-list">
+            @for (cat of categorias(); track idCategoria(cat) ?? cat.nombre) {
+              <li>
+                <div>
+                  <strong>{{ cat.nombre }}</strong>
+                  @if (cat.descripcion) {
+                    <p>{{ cat.descripcion }}</p>
+                  }
+                </div>
+                @if (puedeGestionarCatalogos()) {
+                  <div class="item-actions">
+                    <button type="button" class="btn-edit-sm" (click)="abrirModalEditar('categoria', cat)">
+                      Editar
+                    </button>
+                    <button type="button" class="btn-danger-sm" (click)="solicitarEliminar('categoria', cat)">
+                      Eliminar
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </article>
+
+      <article class="catalogo-card">
+        <div class="card-header-row">
+          <h2>Clasificaciones</h2>
+          @if (puedeGestionarCatalogos()) {
+            <button type="button" class="btn-primary" (click)="abrirModalCrear('clasificacion')">
+              + Agregar clasificación
+            </button>
+          }
+        </div>
+
+        @if (clasificaciones().length === 0) {
+          <p class="empty-text">No hay clasificaciones registradas.</p>
+        } @else {
+          <ul class="items-list">
+            @for (clas of clasificaciones(); track idClasificacion(clas) ?? clas.nombre) {
+              <li>
+                <div>
+                  <strong>{{ clas.nombre }}</strong>
+                  @if (clas.descripcion) {
+                    <p>{{ clas.descripcion }}</p>
+                  }
+                </div>
+                @if (puedeGestionarCatalogos()) {
+                  <div class="item-actions">
+                    <button type="button" class="btn-edit-sm" (click)="abrirModalEditar('clasificacion', clas)">
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-danger-sm"
+                      (click)="solicitarEliminar('clasificacion', clas)"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    </div>
   }
-
-  <div class="two-columns">
-    <!-- Bloque Categorías -->
-    <article class="panel-card">
-      <h2>Categorías</h2>
-
-      <form [formGroup]="categoriaForm" (ngSubmit)="crearCategoria()" class="mini-form">
-        <div class="field">
-          <label for="catNombre">Nombre *</label>
-          <input id="catNombre" type="text" formControlName="nombre" placeholder="Ej. Literatura, Ciencia..." />
-          @if (categoriaForm.controls.nombre.touched && categoriaForm.controls.nombre.invalid) {
-            <span class="field-error">Ingresa un nombre de categoría.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label for="catDesc">Descripción</label>
-          <input id="catDesc" type="text" formControlName="descripcion" placeholder="Descripción breve (opcional)" />
-        </div>
-
-        <button type="submit" class="btn-primary" [disabled]="guardandoCategoria()">
-          {{ guardandoCategoria() ? 'Guardando...' : '+ Agregar categoría' }}
-        </button>
-      </form>
-
-      @if (cargando()) {
-        <p class="muted-text">Cargando categorías...</p>
-      } @else if (categorias().length === 0) {
-        <p class="muted-text">No hay categorías registradas.</p>
-      } @else {
-        <ul class="item-list">
-          @for (cat of categorias(); track cat.id ?? cat.idCategoria ?? cat.nombre) {
-            <li class="item-row">
-              <div>
-                <div class="item-title">{{ cat.nombre }}</div>
-                @if (cat.descripcion) {
-                  <div class="item-desc">{{ cat.descripcion }}</div>
-                }
-              </div>
-              <button type="button" class="btn-delete" (click)="eliminarCategoria(cat)">
-                Eliminar
-              </button>
-            </li>
-          }
-        </ul>
-      }
-    </article>
-
-    <!-- Bloque Clasificaciones -->
-    <article class="panel-card">
-      <h2>Clasificaciones</h2>
-
-      <form [formGroup]="clasificacionForm" (ngSubmit)="crearClasificacion()" class="mini-form">
-        <div class="field">
-          <label for="claNombre">Nombre *</label>
-          <input id="claNombre" type="text" formControlName="nombre" placeholder="Ej. Pública, Académica, Infantil..." />
-          @if (clasificacionForm.controls.nombre.touched && clasificacionForm.controls.nombre.invalid) {
-            <span class="field-error">Ingresa un nombre de clasificación.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label for="claDesc">Descripción</label>
-          <input id="claDesc" type="text" formControlName="descripcion" placeholder="Descripción breve (opcional)" />
-        </div>
-
-        <button type="submit" class="btn-primary" [disabled]="guardandoClasificacion()">
-          {{ guardandoClasificacion() ? 'Guardando...' : '+ Agregar clasificación' }}
-        </button>
-      </form>
-
-      @if (cargando()) {
-        <p class="muted-text">Cargando clasificaciones...</p>
-      } @else if (clasificaciones().length === 0) {
-        <p class="muted-text">No hay clasificaciones registradas.</p>
-      } @else {
-        <ul class="item-list">
-          @for (cla of clasificaciones(); track cla.id ?? cla.idClasificacion ?? cla.nombre) {
-            <li class="item-row">
-              <div>
-                <div class="item-title">{{ cla.nombre }}</div>
-                @if (cla.descripcion) {
-                  <div class="item-desc">{{ cla.descripcion }}</div>
-                }
-              </div>
-              <button type="button" class="btn-delete" (click)="eliminarClasificacion(cla)">
-                Eliminar
-              </button>
-            </li>
-          }
-        </ul>
-      }
-    </article>
-  </div>
 </section>

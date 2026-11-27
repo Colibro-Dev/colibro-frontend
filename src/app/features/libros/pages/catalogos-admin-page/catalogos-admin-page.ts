@@ -4,11 +4,20 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CatalogoService } from '../../../../core/services/catalogo.service';
 import { CatalogoItem } from '../../../../core/models/catalogo.model';
 import { obtenerPermisosPorRol } from '../../../../core/auth/role-permissions';
+import { ModalDialogComponent } from '../../../../shared/ui/molecules/modal-dialog/modal-dialog';
+
+type TipoCatalogo = 'categoria' | 'clasificacion';
+type TipoAlerta = 'success' | 'error' | 'deleted';
+
+interface ConfirmacionCatalogo {
+  tipo: TipoCatalogo;
+  item: CatalogoItem;
+}
 
 @Component({
   selector: 'app-catalogos-admin-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ModalDialogComponent],
   templateUrl: './catalogos-admin-page.html',
   styleUrl: './catalogos-admin-page.scss'
 })
@@ -17,28 +26,39 @@ export class CatalogosAdminPage implements OnInit {
   private readonly catalogoService = inject(CatalogoService);
 
   readonly permisos = computed(() => obtenerPermisosPorRol());
+
   readonly puedeGestionarCatalogos = computed(() => {
     const p = this.permisos();
-    return p.esAdminGeneral || p.puedeGestionarLibros;
+    const rolNormalizado = String(p.rol ?? '').trim().toUpperCase().replace(/\s+/g, '_');
+    return Boolean(p.esAdminGeneral) || rolNormalizado === 'ADMINISTRADOR_GENERAL';
   });
 
   categorias = signal<CatalogoItem[]>([]);
   clasificaciones = signal<CatalogoItem[]>([]);
   cargando = signal<boolean>(false);
-  guardandoCategoria = signal<boolean>(false);
-  guardandoClasificacion = signal<boolean>(false);
+  guardandoModal = signal<boolean>(false);
 
-  mensajeExito = signal<string | null>(null);
-  mensajeError = signal<string | null>(null);
+  // Estado del modal de crear/editar
+  mostrarModalForm = signal<boolean>(false);
+  tipoModalForm = signal<TipoCatalogo>('categoria');
+  idEditando = signal<number | null>(null);
 
-  categoriaForm = this.fb.nonNullable.group({
+  // Estado del modal de confirmación para eliminar
+  confirmacionPendiente = signal<ConfirmacionCatalogo | null>(null);
+  eliminando = signal<boolean>(false);
+
+  mensajeAlerta = signal<string | null>(null);
+  tipoAlerta = signal<TipoAlerta>('success');
+
+  form = this.fb.nonNullable.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],
     descripcion: ['']
   });
 
-  clasificacionForm = this.fb.nonNullable.group({
-    nombre: ['', [Validators.required, Validators.minLength(2)]],
-    descripcion: ['']
+  readonly tituloModalForm = computed(() => {
+    const esEdicion = this.idEditando() != null;
+    const etiqueta = this.tipoModalForm() === 'categoria' ? 'categoría' : 'clasificación';
+    return esEdicion ? `Editar ${etiqueta}` : `Agregar ${etiqueta}`;
   });
 
   ngOnInit(): void {
@@ -47,7 +67,7 @@ export class CatalogosAdminPage implements OnInit {
 
   cargarCatalogos(): void {
     this.cargando.set(true);
-    this.limpiarMensajes();
+    this.limpiarAlerta();
 
     this.catalogoService.listarCategorias().subscribe({
       next: (cats) => {
@@ -59,117 +79,176 @@ export class CatalogosAdminPage implements OnInit {
           },
           error: (err) => {
             this.cargando.set(false);
-            this.mostrarError('No se pudieron cargar las clasificaciones.', err);
+            this.mostrarAlerta('No se pudieron cargar las clasificaciones.', 'error', err);
           }
         });
       },
       error: (err) => {
         this.cargando.set(false);
-        this.mostrarError('No se pudieron cargar las categorías.', err);
+        this.mostrarAlerta('No se pudieron cargar las categorías.', 'error', err);
       }
     });
   }
 
-  crearCategoria(): void {
+  abrirModalCrear(tipo: TipoCatalogo): void {
     if (!this.puedeGestionarCatalogos()) return;
-    if (this.categoriaForm.invalid) {
-      this.categoriaForm.markAllAsTouched();
+    this.limpiarAlerta();
+    this.tipoModalForm.set(tipo);
+    this.idEditando.set(null);
+    this.form.reset({ nombre: '', descripcion: '' });
+    this.mostrarModalForm.set(true);
+  }
+
+  abrirModalEditar(tipo: TipoCatalogo, item: CatalogoItem): void {
+    if (!this.puedeGestionarCatalogos()) return;
+    const id = tipo === 'categoria' ? Number(this.idCategoria(item)) : Number(this.idClasificacion(item));
+    if (!id) return;
+
+    this.limpiarAlerta();
+    this.tipoModalForm.set(tipo);
+    this.idEditando.set(id);
+    this.form.setValue({
+      nombre: item.nombre ?? '',
+      descripcion: item.descripcion ?? ''
+    });
+    this.mostrarModalForm.set(true);
+  }
+
+  cerrarModalForm(): void {
+    this.mostrarModalForm.set(false);
+    this.idEditando.set(null);
+    this.form.reset({ nombre: '', descripcion: '' });
+  }
+
+  guardarModal(): void {
+    if (!this.puedeGestionarCatalogos()) {
+      this.mostrarAlerta('Solo el rol ADMINISTRADOR_GENERAL puede realizar esta acción.', 'error');
+      return;
+    }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
 
-    this.guardandoCategoria.set(true);
-    this.limpiarMensajes();
+    this.guardandoModal.set(true);
+    this.limpiarAlerta();
 
-    const raw = this.categoriaForm.getRawValue();
+    const raw = this.form.getRawValue();
+    const tipo = this.tipoModalForm();
+    const idEdit = this.idEditando();
+
     const payload: CatalogoItem = {
+      ...(idEdit != null
+        ? tipo === 'categoria'
+          ? { id: idEdit, idCategoria: idEdit }
+          : { id: idEdit, idClasificacion: idEdit }
+        : {}),
       nombre: raw.nombre.trim(),
       descripcion: raw.descripcion.trim() || undefined
     };
 
-    this.catalogoService.crearCategoria(payload).subscribe({
-      next: (creada) => {
-        this.guardandoCategoria.set(false);
-        this.categoriaForm.reset({ nombre: '', descripcion: '' });
-        this.categorias.update((lista) => [...lista, creada ?? payload]);
-        this.mostrarExito(`Categoría "${payload.nombre}" creada correctamente.`);
+    const peticion$ =
+      tipo === 'categoria'
+        ? idEdit != null
+          ? this.catalogoService.actualizarCategoria(idEdit, payload)
+          : this.catalogoService.crearCategoria(payload)
+        : idEdit != null
+          ? this.catalogoService.actualizarClasificacion(idEdit, payload)
+          : this.catalogoService.crearClasificacion(payload);
+
+    peticion$.subscribe({
+      next: (res) => {
+        this.guardandoModal.set(false);
+        this.cerrarModalForm();
+
+        if (tipo === 'categoria') {
+          if (idEdit != null) {
+            this.categorias.update((lista) =>
+              lista.map((c) =>
+                Number(this.idCategoria(c)) === idEdit ? { ...c, ...payload, ...(res ?? {}) } : c
+              )
+            );
+            this.mostrarAlerta(`Categoría "${payload.nombre}" actualizada correctamente.`, 'success');
+          } else {
+            this.categorias.update((lista) => [...lista, res ?? payload]);
+            this.mostrarAlerta(`Categoría "${payload.nombre}" creada correctamente.`, 'success');
+          }
+        } else {
+          if (idEdit != null) {
+            this.clasificaciones.update((lista) =>
+              lista.map((c) =>
+                Number(this.idClasificacion(c)) === idEdit
+                  ? { ...c, ...payload, ...(res ?? {}) }
+                  : c
+              )
+            );
+            this.mostrarAlerta(`Clasificación "${payload.nombre}" actualizada correctamente.`, 'success');
+          } else {
+            this.clasificaciones.update((lista) => [...lista, res ?? payload]);
+            this.mostrarAlerta(`Clasificación "${payload.nombre}" creada correctamente.`, 'success');
+          }
+        }
       },
       error: (err) => {
-        this.guardandoCategoria.set(false);
-        this.mostrarError(`No se pudo crear la categoría "${payload.nombre}".`, err);
+        this.guardandoModal.set(false);
+        const etiqueta = tipo === 'categoria' ? 'categoría' : 'clasificación';
+        this.mostrarAlerta(`No se pudo guardar la ${etiqueta} "${payload.nombre}".`, 'error', err);
       }
     });
   }
 
-  eliminarCategoria(item: CatalogoItem): void {
-    if (!this.puedeGestionarCatalogos()) return;
-    const id = Number(item.id ?? item.idCategoria);
+  solicitarEliminar(tipo: TipoCatalogo, item: CatalogoItem): void {
+    if (!this.puedeGestionarCatalogos()) {
+      this.mostrarAlerta('Solo el rol ADMINISTRADOR_GENERAL puede eliminar registros.', 'error');
+      return;
+    }
+    this.confirmacionPendiente.set({ tipo, item });
+  }
+
+  cancelarEliminar(): void {
+    this.confirmacionPendiente.set(null);
+  }
+
+  confirmarEliminar(): void {
+    const pendiente = this.confirmacionPendiente();
+    if (!pendiente || !this.puedeGestionarCatalogos()) return;
+
+    const { tipo, item } = pendiente;
+    const id = tipo === 'categoria' ? Number(this.idCategoria(item)) : Number(this.idClasificacion(item));
     if (!id) {
-      this.mostrarError('No se encontró un ID válido para la categoría.');
+      this.cancelarEliminar();
+      this.mostrarAlerta('No se encontró un ID válido para eliminar.', 'error');
       return;
     }
 
-    this.limpiarMensajes();
-    this.catalogoService.eliminarCategoria(id).subscribe({
+    this.eliminando.set(true);
+    this.limpiarAlerta();
+
+    const peticion$ =
+      tipo === 'categoria'
+        ? this.catalogoService.eliminarCategoria(id)
+        : this.catalogoService.eliminarClasificacion(id);
+
+    peticion$.subscribe({
       next: () => {
-        this.categorias.update((lista) =>
-          lista.filter((c) => Number(c.id ?? c.idCategoria) !== id)
-        );
-        this.mostrarExito(`Categoría "${item.nombre}" eliminada.`);
+        this.eliminando.set(false);
+        this.cancelarEliminar();
+
+        if (tipo === 'categoria') {
+          this.categorias.update((lista) => lista.filter((c) => Number(this.idCategoria(c)) !== id));
+          this.mostrarAlerta(`Estado eliminado: categoría "${item.nombre}" eliminada.`, 'deleted');
+        } else {
+          this.clasificaciones.update((lista) =>
+            lista.filter((c) => Number(this.idClasificacion(c)) !== id)
+          );
+          this.mostrarAlerta(`Estado eliminado: clasificación "${item.nombre}" eliminada.`, 'deleted');
+        }
       },
       error: (err) => {
-        this.mostrarError(`No se pudo eliminar la categoría "${item.nombre}".`, err);
-      }
-    });
-  }
-
-  crearClasificacion(): void {
-    if (!this.puedeGestionarCatalogos()) return;
-    if (this.clasificacionForm.invalid) {
-      this.clasificacionForm.markAllAsTouched();
-      return;
-    }
-
-    this.guardandoClasificacion.set(true);
-    this.limpiarMensajes();
-
-    const raw = this.clasificacionForm.getRawValue();
-    const payload: CatalogoItem = {
-      nombre: raw.nombre.trim(),
-      descripcion: raw.descripcion.trim() || undefined
-    };
-
-    this.catalogoService.crearClasificacion(payload).subscribe({
-      next: (creada) => {
-        this.guardandoClasificacion.set(false);
-        this.clasificacionForm.reset({ nombre: '', descripcion: '' });
-        this.clasificaciones.update((lista) => [...lista, creada ?? payload]);
-        this.mostrarExito(`Clasificación "${payload.nombre}" creada correctamente.`);
-      },
-      error: (err) => {
-        this.guardandoClasificacion.set(false);
-        this.mostrarError(`No se pudo crear la clasificación "${payload.nombre}".`, err);
-      }
-    });
-  }
-
-  eliminarClasificacion(item: CatalogoItem): void {
-    if (!this.puedeGestionarCatalogos()) return;
-    const id = Number(item.id ?? item.idClasificacion);
-    if (!id) {
-      this.mostrarError('No se encontró un ID válido para la clasificación.');
-      return;
-    }
-
-    this.limpiarMensajes();
-    this.catalogoService.eliminarClasificacion(id).subscribe({
-      next: () => {
-        this.clasificaciones.update((lista) =>
-          lista.filter((c) => Number(c.id ?? c.idClasificacion) !== id)
-        );
-        this.mostrarExito(`Clasificación "${item.nombre}" eliminada.`);
-      },
-      error: (err) => {
-        this.mostrarError(`No se pudo eliminar la clasificación "${item.nombre}".`, err);
+        this.eliminando.set(false);
+        this.cancelarEliminar();
+        const etiqueta = tipo === 'categoria' ? 'categoría' : 'clasificación';
+        this.mostrarAlerta(`No se pudo eliminar la ${etiqueta} "${item.nombre}".`, 'error', err);
       }
     });
   }
@@ -182,29 +261,24 @@ export class CatalogosAdminPage implements OnInit {
     return item.id ?? item.idClasificacion;
   }
 
-  private mostrarExito(msg: string): void {
-    this.mensajeError.set(null);
-    this.mensajeExito.set(msg);
+  private mostrarAlerta(msg: string, tipo: TipoAlerta, err?: unknown): void {
+    this.tipoAlerta.set(tipo);
+    if (tipo === 'error' && err) {
+      const e = err as { status?: number; message?: string; error?: { message?: string } | string };
+      const detalle =
+        (typeof e?.error === 'object' && e?.error?.message) ||
+        (typeof e?.error === 'string' && e.error) ||
+        e?.message ||
+        '';
+      this.mensajeAlerta.set(detalle ? `${msg} (${e?.status ?? 'error'}): ${detalle}` : msg);
+    } else {
+      this.mensajeAlerta.set(msg);
+    }
     this.scrollAlerta();
   }
 
-  private mostrarError(prefijo: string, err?: unknown): void {
-    this.mensajeExito.set(null);
-    const e = err as { status?: number; message?: string; error?: { message?: string } | string };
-    const detalle =
-      (typeof e?.error === 'object' && e?.error?.message) ||
-      (typeof e?.error === 'string' && e.error) ||
-      e?.message ||
-      '';
-    this.mensajeError.set(
-      detalle ? `${prefijo} (${e?.status ?? 'error'}): ${detalle}` : prefijo
-    );
-    this.scrollAlerta();
-  }
-
-  private limpiarMensajes(): void {
-    this.mensajeExito.set(null);
-    this.mensajeError.set(null);
+  private limpiarAlerta(): void {
+    this.mensajeAlerta.set(null);
   }
 
   private scrollAlerta(): void {

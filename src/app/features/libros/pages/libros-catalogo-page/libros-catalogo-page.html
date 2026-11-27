@@ -14,7 +14,12 @@
   </header>
 
   @if (mensajeExito()) {
-    <div class="alert alert-success" role="alert">
+    <div
+      class="alert"
+      [class.alert-success]="tipoAlerta() === 'success'"
+      [class.alert-deleted]="tipoAlerta() === 'deleted'"
+      role="alert"
+    >
       <span>{{ mensajeExito() }}</span>
       <button type="button" class="alert-close" (click)="mensajeExito.set(null)">×</button>
     </div>
@@ -53,7 +58,7 @@
         <input id="anioPublicacion" type="number" formControlName="anioPublicacion" />
       </div>
 
-<div class="field">
+      <div class="field">
         <label for="precioLibro">Precio *</label>
         <input
           id="precioLibro"
@@ -133,6 +138,29 @@
     </form>
   </app-modal-dialog>
 
+  <app-modal-dialog
+    [open]="puedeGestionarLibros() && libroAEliminar() != null"
+    title="Confirmar eliminación"
+    (closed)="cancelarEliminarLibro()"
+  >
+    @if (libroAEliminar(); as targetLibro) {
+      <div class="confirm-box">
+        <p>¿Estás seguro de que deseas eliminar el libro <strong>"{{ targetLibro.titulo }}"</strong>?</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-secondary" (click)="cancelarEliminarLibro()">Cancelar</button>
+          <button
+            type="button"
+            class="btn-mini btn-danger"
+            [disabled]="eliminandoLibro()"
+            (click)="confirmarEliminarLibro()"
+          >
+            {{ eliminandoLibro() ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </div>
+    }
+  </app-modal-dialog>
+
   <div class="filters-bar">
     <input
       type="search"
@@ -199,7 +227,7 @@
               <div class="admin-actions">
                 <button type="button" class="btn-mini" (click)="abrirEditar(libro)">Editar</button>
                 <button type="button" class="btn-mini" (click)="sumarStock(libro)">+1 Stock</button>
-                <button type="button" class="btn-mini btn-danger" (click)="eliminarLibro(libro)">
+                <button type="button" class="btn-mini btn-danger" (click)="solicitarEliminarLibro(libro)">
                   Eliminar
                 </button>
               </div>

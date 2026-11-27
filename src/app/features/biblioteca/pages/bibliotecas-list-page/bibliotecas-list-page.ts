@@ -6,6 +6,8 @@ import { BibliotecaService } from '../../../../core/services/biblioteca.service'
 import { Biblioteca } from '../../../../core/models/biblioteca.model';
 import { ModalDialogComponent } from '../../../../shared/ui/molecules/modal-dialog/modal-dialog';
 
+type TipoAlerta = 'success' | 'error' | 'deleted';
+
 @Component({
   selector: 'app-bibliotecas-list-page',
   standalone: true,
@@ -24,11 +26,15 @@ export class BibliotecasListPage implements OnInit {
   mostrarModal = signal<boolean>(false);
   idEditando = signal<number | null>(null);
 
+  // Confirmación antes de pasar una biblioteca a INACTIVO
+  bibliotecaAInactivar = signal<Biblioteca | null>(null);
+
   busqueda = signal<string>('');
   ciudadFiltro = signal<string>('');
 
   mensajeExito = signal<string | null>(null);
   mensajeError = signal<string | null>(null);
+  tipoAlerta = signal<TipoAlerta>('success');
 
   readonly rolActual = computed(() => this.obtenerRolActual());
 
@@ -93,6 +99,7 @@ export class BibliotecasListPage implements OnInit {
         this.cargando.set(false);
       },
       error: () => {
+        this.tipoAlerta.set('error');
         this.mensajeError.set('No se pudieron cargar las bibliotecas.');
         this.cargando.set(false);
       }
@@ -159,15 +166,17 @@ export class BibliotecasListPage implements OnInit {
     };
 
     const id = this.idEditando();
-    const peticion$ = id != null
-      ? this.bibliotecaService.actualizar(id, payload)
-      : this.bibliotecaService.crear(payload);
+    const peticion$ =
+      id != null
+        ? this.bibliotecaService.actualizar(id, payload)
+        : this.bibliotecaService.crear(payload);
 
     peticion$.subscribe({
       next: () => {
         this.guardando.set(false);
         this.mostrarModal.set(false);
         this.idEditando.set(null);
+        this.tipoAlerta.set(payload.estado === 'INACTIVO' ? 'deleted' : 'success');
         this.mensajeExito.set(
           id != null ? 'Biblioteca actualizada correctamente.' : 'Biblioteca agregada correctamente.'
         );
@@ -175,13 +184,37 @@ export class BibliotecasListPage implements OnInit {
       },
       error: (err) => {
         this.guardando.set(false);
+        this.tipoAlerta.set('error');
         const detalle = err?.error?.message || err?.error || 'Verifica los datos ingresados.';
         this.mensajeError.set(`No se pudo guardar la biblioteca: ${detalle}`);
       }
     });
   }
 
- alternarEstado(bib: Biblioteca): void {
+  alternarEstado(bib: Biblioteca): void {
+    if (!this.esAdminGeneral()) return;
+
+    const estadoActual = (bib.estado || 'ACTIVO').trim().toUpperCase();
+    if (estadoActual === 'ACTIVO') {
+      this.bibliotecaAInactivar.set(bib);
+      return;
+    }
+
+    this.ejecutarCambioEstado(bib, 'ACTIVO');
+  }
+
+  cancelarInactivar(): void {
+    this.bibliotecaAInactivar.set(null);
+  }
+
+  confirmarInactivar(): void {
+    const bib = this.bibliotecaAInactivar();
+    if (!bib) return;
+    this.bibliotecaAInactivar.set(null);
+    this.ejecutarCambioEstado(bib, 'INACTIVO');
+  }
+
+  private ejecutarCambioEstado(bib: Biblioteca, nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
     if (!this.esAdminGeneral()) return;
 
     const rawId =
@@ -191,6 +224,7 @@ export class BibliotecasListPage implements OnInit {
     const id = Number(rawId);
 
     if (!rawId || Number.isNaN(id)) {
+      this.tipoAlerta.set('error');
       this.mensajeError.set('No se encontró un ID válido para cambiar el estado de la biblioteca.');
       return;
     }
@@ -200,13 +234,13 @@ export class BibliotecasListPage implements OnInit {
     this.limpiarMensajes();
     this.cambiandoEstadoId.set(id);
 
-    const estadoActual = (bib.estado || 'ACTIVO').trim().toUpperCase();
-    const nuevoEstado: 'ACTIVO' | 'INACTIVO' = estadoActual === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-
     this.bibliotecaService.cambiarEstado(id, nuevoEstado).subscribe({
       next: (resp) => {
         this.cambiandoEstadoId.set(null);
-        const estadoFinal = ((resp?.estado ?? nuevoEstado) || nuevoEstado).toString().trim().toUpperCase();
+        const estadoFinal = ((resp?.estado ?? nuevoEstado) || nuevoEstado)
+          .toString()
+          .trim()
+          .toUpperCase();
 
         this.bibliotecas.update((lista) =>
           lista.map((item) => {
@@ -219,10 +253,16 @@ export class BibliotecasListPage implements OnInit {
           })
         );
 
-        this.mensajeExito.set(`Estado de "${bib.nombre}" cambiado a ${estadoFinal}.`);
+        this.tipoAlerta.set(estadoFinal === 'INACTIVO' ? 'deleted' : 'success');
+        this.mensajeExito.set(
+          estadoFinal === 'INACTIVO'
+            ? `Estado inactivo: "${bib.nombre}" pasó a INACTIVO.`
+            : `Estado de "${bib.nombre}" cambiado a ${estadoFinal}.`
+        );
       },
       error: (err) => {
         this.cambiandoEstadoId.set(null);
+        this.tipoAlerta.set('error');
         const detalle =
           err?.error?.message ||
           (typeof err?.error === 'string' ? err.error : '') ||
@@ -232,7 +272,7 @@ export class BibliotecasListPage implements OnInit {
       }
     });
   }
-  
+
   private limpiarMensajes(): void {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
